@@ -276,3 +276,12 @@ Asked for: Tests first for R8 and the rest of S4; then complete, assessment, dec
 Kept: The PA#3 order: the role, the record, the assignment, then the state (409) before the fields (400); messages unchanged.
 Changed: `complete` moves the server clock to the end of the last interview (`2026-11-24T10:20`), as 02-campaign.md says, instead of comparing with the real date; the clock stays in the database, so a restart keeps it. The assessment stores the interviewer from the token; an `interviewerId` in the body is ignored, and the test sends one to show it.
 Rejected: Sending the decision or a notification before the result is published. Checked: `npm test` 49/49; `git diff -- server/test docs/api` empty after the code; `checks/pa4/contract-each.mjs` passes all six files (70 examples, 23/23 endpoints, 0 FAIL), each on a fresh seed.
+
+## PA#6
+
+### 2026-12-27 — P1 · Team review of the busy-port fix (T9)
+Tool: Claude Code.
+Asked for: A team review of `7f54105` and `00a6392` (brief.md, P1, `a5a9c0b`). Claude Code pointed out the two weak places; both members (Trần Minh Hiển, Võ Nguyên Khoa) decided; Claude Code wrote the changes.
+Kept: Assertions of the busy-port test; the message for a port in use; `process.exit(1)`.
+Changed: Busy-port test gives up after 10 s and always stops its server (`fa6df93`). "Stop the other process" is advised only when the port is in use: red `f26ee03`, fix `cacbd2a`.
+Rejected: By the team, from T9: a test that waited for the server without a limit and hung when the server started anyway; the same advice for every listen error. Checked: `npm test` 55/55; `git diff -- server/test docs/api` empty after the fix; the broken variant now fails after 10 s (`checks/pa6/p1-tests.txt`).
