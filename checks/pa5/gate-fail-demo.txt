@@ -1,0 +1,66 @@
+Formatter and linter on synthetic, isolated source
+$ C:\WINDOWS\system32\cmd.exe /d /c npm.cmd run format:check  (exit 1)
+> format:check
+> prettier --check --no-error-on-unmatched-pattern package.json client/package.json server/package.json .prettierrc.json eslint.config.mjs ".github/workflows/*.{yml,yaml}" "checks/pa5/*.mjs"
+
+Checking formatting...
+[warn] checks/pa5/sample.mjs
+[warn] Code style issues found in the above file. Run Prettier with --write to fix.
+$ C:\WINDOWS\system32\cmd.exe /d /c npm.cmd run lint  (exit 1)
+> lint
+> eslint --max-warnings 0
+
+
+<fixture>\checks\pa5\sample.mjs
+  1:27  error  'missingPa5Value' is not defined  no-undef
+
+✖ 1 problem (1 error, 0 warnings)
+$ C:\WINDOWS\system32\cmd.exe /d /c npm.cmd run format:check  (exit 0)
+> format:check
+> prettier --check --no-error-on-unmatched-pattern package.json client/package.json server/package.json .prettierrc.json eslint.config.mjs ".github/workflows/*.{yml,yaml}" "checks/pa5/*.mjs"
+
+Checking formatting...
+All matched files use Prettier code style!
+$ C:\WINDOWS\system32\cmd.exe /d /c npm.cmd run lint  (exit 0)
+> lint
+> eslint --max-warnings 0
+
+Staged pre-commit policy on a synthetic, isolated Git repository
+$ git init -q -b main  (exit 0)
+$ git config user.name ClubFlow PA5 gate fixture  (exit 0)
+$ git config user.email pa5-fixture@clubflow.test  (exit 0)
+$ git config core.hooksPath .githooks  (exit 0)
+$ git add README.md  (exit 0)
+warning: in the working copy of 'README.md', LF will be replaced by CRLF the next time Git touches it
+$ git -c commit.gpgsign=false commit -qm fixture baseline  (exit 0)
+PASS project policy --index
+$ D:\node.exe checks/pa5/policy.mjs --tree HEAD  (exit 0)
+PASS project policy --tree HEAD
+$ D:\node.exe checks/pa5/policy.mjs --history  (exit 0)
+PASS project policy --history
+$ git add -f .env  (exit 0)
+warning: in the working copy of '.env', LF will be replaced by CRLF the next time Git touches it
+$ git -c commit.gpgsign=false commit -qm reject staged environment file  (exit 1)
+FAIL --index ".env": environment file
+$ git reset -q HEAD -- .env  (exit 0)
+$ git add server/src/header.mjs  (exit 0)
+warning: in the working copy of 'server/src/header.mjs', LF will be replaced by CRLF the next time Git touches it
+$ git -c commit.gpgsign=false commit -qm reject staged cross-origin header  (exit 1)
+FAIL --index "server/src/header.mjs": cross-origin server configuration
+$ git reset -q HEAD -- server/src/header.mjs  (exit 0)
+
+Tree and history policy on an isolated negative Git fixture
+$ git add -f .env  (exit 0)
+warning: in the working copy of '.env', LF will be replaced by CRLF the next time Git touches it
+$ git -c core.hooksPath=.no-fixture-hooks -c commit.gpgsign=false commit -qm negative fixture  (exit 0)
+$ D:\node.exe checks/pa5/policy.mjs --tree HEAD  (exit 1)
+FAIL --tree ".env": environment file
+$ D:\node.exe checks/pa5/policy.mjs --history  (exit 1)
+FAIL --history history ".env": environment file
+$ git rm -q .env  (exit 0)
+$ git -c commit.gpgsign=false commit -qm remove negative fixture  (exit 0)
+PASS project policy --index
+$ D:\node.exe checks/pa5/policy.mjs --tree HEAD  (exit 0)
+PASS project policy --tree HEAD
+$ D:\node.exe checks/pa5/policy.mjs --history  (exit 1)
+FAIL --history history ".env": environment file
