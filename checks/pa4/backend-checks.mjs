@@ -8,7 +8,7 @@
 // S2 has commands instead of requests: this script runs the same two (the history search, and the
 // server started with an empty JWT_SECRET).
 // The server reads server/.env (or the environment) for DATABASE_URL and JWT_SECRET.
-// Writes checks/pa4/backend-checks.txt.
+// Writes backend-checks.txt to CLUBFLOW_CHECK_REPORT_DIR or checks/pa4/.
 import { spawn, spawnSync } from 'node:child_process';
 import { cpSync, mkdtempSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -18,6 +18,7 @@ import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const server = path.join(root, 'server');
 const here = path.join(root, 'checks', 'pa4');
+const reportDir = path.resolve(root, process.env.CLUBFLOW_CHECK_REPORT_DIR || here);
 const arg = (name, fallback) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : fallback);
 const port = arg('--port', '3102');
 const only = arg('--only', null);
@@ -119,5 +120,8 @@ for (const check of checks) {
 }
 const tail = 'Checks: ' + checks.length + ', FAIL lines: ' + fails + '\n';
 console.log(tail);
-if (!only) writeFileSync(path.join(here, 'backend-checks.txt'), log + tail);
+if (!only) {
+  mkdirSync(reportDir, { recursive: true });
+  writeFileSync(path.join(reportDir, 'backend-checks.txt'), log + tail);
+}
 process.exit(fails ? 1 : 0);

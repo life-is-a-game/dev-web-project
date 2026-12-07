@@ -4,21 +4,23 @@
 //   node checks/pa4/contract-each.mjs [--port 3101] [--only 04-applications.md]
 //
 // Same as `npm run seed` and `npm start`, without npm in between. The server reads server/.env (or the environment) for DATABASE_URL and JWT_SECRET.
-// Writes checks/pa4/contract-each.txt (the checker's output per file) and contract-each.json.
+// Writes contract-each.txt and contract-each.json to CLUBFLOW_CHECK_REPORT_DIR or checks/pa4/.
 import { spawn, spawnSync } from 'node:child_process';
-import { readdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const server = path.join(root, 'server');
 const here = path.join(root, 'checks', 'pa4');
+const reportDir = path.resolve(root, process.env.CLUBFLOW_CHECK_REPORT_DIR || here);
 const arg = (name, fallback) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : fallback);
 const port = arg('--port', '3101');
 const base = 'http://localhost:' + port;
 const files = arg('--only', null) ? [arg('--only')] :
   readdirSync(path.join(root, 'docs', 'api')).filter((name) => name.endsWith('.md') && name !== 'README.md').sort();
 const env = { ...process.env, PORT: port };
+mkdirSync(reportDir, { recursive: true });
 
 async function waitForServer(child) {
   const started = Date.now();
@@ -40,7 +42,7 @@ for (const file of files) {
   const child = spawn(process.execPath, ['src/index.js'], { cwd: server, env, stdio: 'ignore' });
   try {
     const ms = await waitForServer(child);
-    const json = path.join(here, '.contract-' + file + '.json');
+    const json = path.join(reportDir, '.contract-' + file + '.json');
     const run = spawnSync(process.execPath, [path.join(root, 'tools', 'contract-check.mjs'), '--base', base, '--repo', root,
       '--only', file, '--json', json], { cwd: root, encoding: 'utf8' });
     const report = JSON.parse(readFileSync(json, 'utf8'));
@@ -60,7 +62,7 @@ const tail = 'Endpoints covered: ' + (summary.endpoints.length - uncovered.lengt
   (uncovered.length ? ' (missing: ' + uncovered.join(', ') + ')' : '') + '\nFAIL lines: ' + summary.fails + '\n';
 console.log(tail);
 if (!arg('--only', null)) {
-  writeFileSync(path.join(here, 'contract-each.txt'), log + tail);
-  writeFileSync(path.join(here, 'contract-each.json'), JSON.stringify({ ...summary, covered: [...summary.covered], uncovered }, null, 1) + '\n');
+  writeFileSync(path.join(reportDir, 'contract-each.txt'), log + tail);
+  writeFileSync(path.join(reportDir, 'contract-each.json'), JSON.stringify({ ...summary, covered: [...summary.covered], uncovered }, null, 1) + '\n');
 }
 process.exit(summary.fails ? 1 : 0);
