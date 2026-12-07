@@ -39,12 +39,18 @@ for (const [command, ...args] of commands) {
   console.log(`\n$ ${display}`);
   const windowsNpm = command === 'npm' && process.platform === 'win32';
   const executable = command === 'node' ? process.execPath : command;
-  const result = spawnSync(executable, args, {
+  const options = {
     cwd,
     env,
-    shell: windowsNpm,
     stdio: ['ignore', 'inherit', 'inherit'],
-  });
+  };
+  const result = windowsNpm
+    ? spawnSync(
+        process.env.ComSpec ?? 'cmd.exe',
+        ['/d', '/c', ['npm.cmd', ...args].join(' ')],
+        options,
+      )
+    : spawnSync(executable, args, options);
   if (result.error) console.error(result.error.message);
   if (result.status === 0) {
     console.log(`PASS ${display}`);
