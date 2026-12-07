@@ -30,18 +30,18 @@ The hook can be reproduced with `node checks/pa5/prove-local-gates.mjs` after in
 
 GitHub Actions rejected the demonstration commit `7596bdc` in the formatter and linter jobs. The integration and policy jobs passed. Revert `1f379d3` removed the synthetic file, and the next run passed. [Red run](https://github.com/life-is-a-game/dev-web-project/actions/runs/47795490717) · [Green run](https://github.com/life-is-a-game/dev-web-project/actions/runs/47795940337) · [Actions screenshot](checks/ci-runs.png)
 
-The screenshot covers two PA#5 runs. The first workflow was committed during PA#5, and the repository contains no Actions runs from earlier milestones.
+The Actions capture now includes the PA#5 gates and the PA#4 archival replay. The PA#4 T9 test failed on the original pre-fix source `7f54105` and passed on `00a6392` with an identical test blob. A third run on 7 December 2026 verified the full archived PA#4 submission on Node 22 and PostgreSQL 17. These hosted PA#4 replays ran after the first PA#5 package and before this revision. Their dates and archived source IDs are recorded in the evidence. [PA#4 red](https://github.com/life-is-a-game/dev-web-project/actions/runs/47818036956) · [PA#4 green](https://github.com/life-is-a-game/dev-web-project/actions/runs/47818328176) · [PA#4 verification rerun](https://github.com/life-is-a-game/dev-web-project/actions/runs/47822771373) · [Replay provenance](checks/pa5/pa4-ci-replay.md)
 
 The final build uses ESLint 10.16.0 (commit 61026b4). The local proof was rerun on that version with the same rules.
 
 ## 3. How to run them
 
-Clone the repository, check out the annotated `final` tag, and use an up-to-date Node 22 release (22.13 or later) and a fresh PostgreSQL 17 database. The seed resets its target schema.
+The revised submission ZIP names its checkout `final`. For a clean copy from GitHub, use the revision tag `pa5-final-v2`. Use an up-to-date Node 22 release (22.13 or later) and a fresh PostgreSQL 17 database. The seed resets its target schema.
 
 ```sh
 git clone https://github.com/life-is-a-game/dev-web-project.git
 cd dev-web-project
-git checkout final
+git checkout pa5-final-v2
 npm ci --ignore-scripts
 npm ci --prefix client --ignore-scripts
 npm ci --prefix server --ignore-scripts
@@ -74,7 +74,7 @@ Run `npm --prefix server run seed`, then `npm --prefix server start` and open `h
 
 ## 4. Rules file timeline
 
-These are the commits from `git log --follow -- AGENTS.md`. The earlier AI entries have been retained verbatim. Some of their commit IDs refer to the original repository. The copy changed author and committer metadata on 12 PA#3 commits, which changed 69 IDs while keeping the committed trees, messages and dates. [Original-to-copy commit map](checks/pa5/historical-commits.tsv)
+These are the commits from `git log --follow -- AGENTS.md`. The AI log entries already in the PA5 baseline remain verbatim. Some of their commit IDs refer to the original repository. The copy changed author and committer metadata on 12 PA#3 commits, which changed 69 IDs while keeping the committed trees, messages and dates. The milestone history verification identifies the original archive trees, matching commits and examples of separately committed work. [Milestone Git history](checks/pa5/milestone-history.md) · [Original-to-copy commit map](checks/pa5/historical-commits.tsv)
 
 | Date | Commit | Rule change | Reason and evidence |
 | --- | --- | --- | --- |
