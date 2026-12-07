@@ -1,0 +1,84 @@
+ClubFlow PA5 integration gate negative controls
+Disposable local clone at f5693a8. Windows, Node v24.12.0, isolated PostgreSQL 18 database.
+Lockfile-installed dependency folders copied from the working copy. Fixtures were never staged or committed.
+The expected outputs below are excerpts from the actual commands. All fixtures were restored after the checks.
+
+Vite build: appended a syntax-only fixture in client/src/main.jsx.
+$ npm --prefix client run build
+client/src/main.jsx:17:25: ERROR: Unexpected ";"
+Exit: 1
+
+Client tests: added an isolated synthetic 1 == 2 assertion.
+$ npm --prefix client test
+✖ PA5 negative control: synthetic mismatch is reported (1.62ms)
+ℹ fail 1
+Exit: 1
+
+Server tests: left the required built client/dist/index.html absent.
+$ npm --prefix server test
+✖ The built front end in client/dist is served at /, on the same origin as /api (686.8588ms)
+AssertionError [ERR_ASSERTION]: client/dist is missing: run npm run build in client/
+ℹ fail 1
+Exit: 1
+
+Startup check: left the required built client/dist/index.html absent.
+$ node checks/pa5/startup.mjs
+Error: Built front end unavailable at / (HTTP 404).
+Exit: 3221226505
+After reporting HTTP 404, Windows Node emitted a UV_HANDLE_CLOSING assertion.
+
+Vite build after restoring client/src/main.jsx.
+$ npm --prefix client run build
+✓ built in 1.46s
+Exit: 0
+
+Client tests after removing the synthetic mismatch.
+$ npm --prefix client test
+ℹ pass 7
+ℹ fail 0
+Exit: 0
+
+Contract checker: expected HTTP 201 for a login that should return HTTP 200.
+$ node checks/pa4/contract-each.mjs --port 33101
+01-auth.md             1 FAIL (4 examples)
+FAIL lines: 1
+Exit: 1
+FAIL  01-auth.md:25  POST /api/auth/login → 200 (182 ms)
+
+BACKEND checker: expected HTTP 201 for the R1 follow-up GET that returns HTTP 200.
+$ node checks/pa4/backend-checks.mjs --port 33102
+R1   1 FAIL, 0 value(s) differ (2 requests)
+Checks: 13, FAIL lines: 1
+Exit: 1
+FAIL  check-R1.md:22  GET /api/campaign → 200 (5 ms)
+
+Startup check after building the client.
+$ node checks/pa5/startup.mjs
+PASS startup: / and /api/campaign returned 200 after 506 ms (fresh seed twice).
+Exit: 0
+
+Git status returned no changes after fixture restoration.
+
+Follow-up: copied the startup gate which consumes both HTTP bodies before evaluating their status.
+Temporarily moved the built client outside its usual dist/ path.
+$ node checks/pa5/startup.mjs
+Error: Built front end unavailable at / (HTTP 404).
+Exit: 3221226505
+Windows Node still reported the UV_HANDLE_CLOSING assertion after the expected failure.
+Restored the built client and reran the updated check.
+$ node checks/pa5/startup.mjs
+PASS startup: / and /api/campaign returned 200 after 523 ms (fresh seed twice).
+Exit: 0
+Restored the disposable clone's original startup script. Git status returned no changes.
+
+Second follow-up: the updated startup gate reports the check failure and sets the exit code explicitly.
+Temporarily moved the built client outside its usual dist/ path.
+$ node checks/pa5/startup.mjs
+FAIL startup: Built front end unavailable at / (HTTP 404).
+Exit: 1
+The prior Windows Node assertion did not recur in this run.
+Restored the built client and reran the updated check.
+$ node checks/pa5/startup.mjs
+PASS startup: / and /api/campaign returned 200 after 525 ms (fresh seed twice).
+Exit: 0
+Restored the disposable clone's original startup script. Git status returned no changes.
