@@ -1,7 +1,7 @@
 Formatter and linter on synthetic, isolated source
 $ C:\WINDOWS\system32\cmd.exe /d /c npm.cmd run format:check  (exit 1)
 > format:check
-> prettier --check --no-error-on-unmatched-pattern package.json client/package.json server/package.json .prettierrc.json eslint.config.mjs ".github/workflows/*.{yml,yaml}" "checks/pa5/*.mjs"
+> prettier --check --no-error-on-unmatched-pattern package.json client/package.json server/package.json .prettierrc.json eslint.config.mjs checks/gates.mjs ".github/workflows/*.{yml,yaml}" "checks/pa5/*.mjs"
 
 Checking formatting...
 [warn] checks/pa5/sample.mjs
@@ -17,7 +17,7 @@ $ C:\WINDOWS\system32\cmd.exe /d /c npm.cmd run lint  (exit 1)
 ✖ 1 problem (1 error, 0 warnings)
 $ C:\WINDOWS\system32\cmd.exe /d /c npm.cmd run format:check  (exit 0)
 > format:check
-> prettier --check --no-error-on-unmatched-pattern package.json client/package.json server/package.json .prettierrc.json eslint.config.mjs ".github/workflows/*.{yml,yaml}" "checks/pa5/*.mjs"
+> prettier --check --no-error-on-unmatched-pattern package.json client/package.json server/package.json .prettierrc.json eslint.config.mjs checks/gates.mjs ".github/workflows/*.{yml,yaml}" "checks/pa5/*.mjs"
 
 Checking formatting...
 All matched files use Prettier code style!
