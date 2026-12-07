@@ -48,6 +48,9 @@ jobs:
       - name: Run the unchanged PA4 startup test
         working-directory: server
         run: node --test --test-reporter=tap test/startup.test.js
+      - name: Record the verified startup replay
+        run: |
+          printf 'Archived T9 source `%s` passed on Node `%s`.\n' "$STARTUP_SOURCE" "$(node --version)" >> "$GITHUB_STEP_SUMMARY"
 
   submission:
     name: Archived PA4 submission checks
@@ -93,3 +96,7 @@ jobs:
       - run: npm --prefix server test
       - run: node checks/pa4/contract-each.mjs
       - run: node checks/pa4/backend-checks.mjs
+      - name: Record the verified submission replay
+        run: |
+          printf 'Archived PA4 source `%s` passed all configured checks.\n' "$SUBMISSION_SOURCE" >> "$GITHUB_STEP_SUMMARY"
+          printf 'Verified Git tree `%s`.\n' "$SUBMISSION_TREE" >> "$GITHUB_STEP_SUMMARY"
