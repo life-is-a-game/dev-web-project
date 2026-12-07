@@ -296,3 +296,12 @@ Asked for: Zip the repository, then check the whole submission against PA#4 and 
 Kept: Zip of the folder with `.git` and `client/dist/`, without `node_modules/`, `server/.env`, uploads, `tmp/` and `submission/`.
 Changed: Requests sent from the unzipped copy found two 500 answers: a multipart body cut short, and a null character in a text field or an id (PostgreSQL rejects 0x00). Both fixed test first: red `c398583`, fix `87209fb`; red `634d29e`, fix `22cb1d0`. 617 odd requests to every endpoint then gave no 500. `checks/pa4/test-history.mjs` added: every id red at the first commit holding a test for the id; the four first-version failures match the T5, T6 and T10 entries. Conditional `skip` in `frontend.test.js` replaced by an assertion, since the rubric allows no skip (`d40a05f`).
 Rejected: The first zip, built before the two fixes; zip rebuilt. Checked: `git diff -- server/test docs/api` shows only the two new tests and the stricter front-end test; `npm test` 54/54; 13 BACKEND.md checks and 6 contract files with 0 FAIL; history scan clean.
+
+## PA#5
+
+### 2026-12-07 — P0 · Rubric and work orders
+Tool: Codex.
+Asked for: Complete PA#5 against the attached rubric, commit by work item, follow the report templates, and create the submission ZIP in the ignored tmp folder.
+Kept: The PA#4 server, client, API contract, test suite, and earlier AI log entries.
+Changed: Archived the rubric and task in 939ddd8 and committed the work orders in 2b7a91a before implementing gates.
+Rejected: Treating a new PA#5 Actions run as earlier CI evidence. Git history has no pre-PA#5 Actions workflow.
