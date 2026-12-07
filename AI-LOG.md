@@ -326,3 +326,10 @@ Asked for: Document the harness, incidents and human approvals, and score the re
 Kept: The earlier AI log entries byte for byte and the original PA#4 report under archive/pa4.
 Changed: Mapped the source commit IDs in 42bf521 and cited the IDs reachable in this copy. Documented separate planned workstreams and the actual PA#5 workspace.
 Rejected: Claiming that both team members ran separate rehearsals. The final submission and oral demonstration remain team actions.
+
+### 2026-12-07 — B3 · Startup failure handling
+Tool: Codex and the Node test runner.
+Asked for: Demonstrate that the integration gates fail on bad input before packaging the final build.
+Kept: The existing server tests and the correct missing-build diagnostic.
+Changed: The negative startup run on Windows Node 24 exposed a native libuv assertion after an HTTP 404. Commit a6303a7 consumes both responses and returns a controlled exit 1. Restoring the build returns 200 at both routes.
+Rejected: Treating a native crash as the intended failure. The reruns and gate statuses are recorded in checks/pa5/integration-red.txt.
