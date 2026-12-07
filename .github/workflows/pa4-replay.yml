@@ -1,0 +1,95 @@
+name: PA4 archival CI replay
+
+on:
+  push:
+    branches:
+      - codex/pa4-ci-replay
+    paths:
+      - .github/workflows/pa4-replay.yml
+
+permissions:
+  contents: read
+
+env:
+  STARTUP_SOURCE: 15f4a8932f84405259ad80593d48bbc636f2dc19
+  STARTUP_TREE: 95d88e1d9edf4a9d4ed854201ca1ffcaf1324baa
+  STARTUP_TEST: 8f20d8908c1a757c2197726cf5e022578ec4e8a3
+  SUBMISSION_SOURCE: 40cbf15521e4e025d28baa37fe5d22db681dca54
+  SUBMISSION_TREE: ef0e3baedd7857e5311f6282c457ff43e628daff
+  APP_NOW: '2026-11-18T09:00'
+  UPLOAD_DIR: uploads
+
+jobs:
+  startup:
+    name: Archived PA4 T9 occupied-port test
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      DATABASE_URL: postgres://postgres@127.0.0.1:5432/clubflow_pa4
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.STARTUP_SOURCE }}
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: Verify the archived source and original test
+        run: |
+          test "$(git rev-parse HEAD)" = "$STARTUP_SOURCE"
+          test "$(git rev-parse 'HEAD^{tree}')" = "$STARTUP_TREE"
+          test "$(git rev-parse HEAD:server/test/startup.test.js)" = "$STARTUP_TEST"
+          git show -s --format='Replayed commit %H%nSource date %aI%nSubject %s'
+          key=$(node -p 'require("node:crypto").randomBytes(48).toString("hex")')
+          echo "::add-mask::$key"
+          printf 'JWT_SECRET=%s\n' "$key" >> "$GITHUB_ENV"
+      - run: npm ci --prefix server --ignore-scripts
+      - name: Run the unchanged PA4 startup test
+        working-directory: server
+        run: node --test --test-reporter=tap test/startup.test.js
+
+  submission:
+    name: Archived PA4 submission checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: clubflow_pa4
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - '5432:5432'
+        options: >-
+          --health-cmd "pg_isready -U postgres -d clubflow_pa4"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      DATABASE_URL: postgres://postgres@127.0.0.1:5432/clubflow_pa4
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.SUBMISSION_SOURCE }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: Verify the archived submission source
+        run: |
+          test "$(git rev-parse HEAD)" = "$SUBMISSION_SOURCE"
+          test "$(git rev-parse 'HEAD^{tree}')" = "$SUBMISSION_TREE"
+          git show -s --format='Replayed commit %H%nSource date %aI%nSubject %s'
+          key=$(node -p 'require("node:crypto").randomBytes(48).toString("hex")')
+          echo "::add-mask::$key"
+          printf 'JWT_SECRET=%s\n' "$key" >> "$GITHUB_ENV"
+      - run: npm ci --prefix client --ignore-scripts
+      - run: npm ci --prefix server --ignore-scripts
+      - run: npm --prefix client run build
+      - run: npm --prefix client test
+      - run: npm --prefix server test
+      - run: node checks/pa4/contract-each.mjs
+      - run: node checks/pa4/backend-checks.mjs
