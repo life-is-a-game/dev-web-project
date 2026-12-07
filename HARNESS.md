@@ -32,9 +32,11 @@ GitHub Actions rejected the demonstration commit `7596bdc` in the formatter and 
 
 The screenshot covers two PA#5 runs. The first workflow was committed during PA#5, and the repository contains no Actions runs from earlier milestones.
 
+The final build uses ESLint 10.16.0 (commit 61026b4). The local proof was rerun on that version with the same rules.
+
 ## 3. How to run them
 
-Clone the repository, check out the annotated `final` tag, and use Node 22 and a fresh PostgreSQL 17 database. The seed resets its target schema.
+Clone the repository, check out the annotated `final` tag, and use an up-to-date Node 22 release (22.13 or later) and a fresh PostgreSQL 17 database. The seed resets its target schema.
 
 ```sh
 git clone https://github.com/life-is-a-game/dev-web-project.git
