@@ -1,0 +1,59 @@
+import { spawn, spawnSync } from 'node:child_process';
+import { createInterface } from 'node:readline';
+import { fileURLToPath } from 'node:url';
+
+const cwd = fileURLToPath(new URL('../../server/', import.meta.url));
+
+for (const attempt of [1, 2]) {
+  const seed = spawnSync(process.execPath, ['src/db/seed.js'], {
+    cwd,
+    stdio: 'inherit',
+    timeout: 30_000,
+  });
+  if (seed.error) throw seed.error;
+  if (seed.status !== 0) throw new Error(`Seed ${attempt} failed.`);
+}
+
+const started = performance.now();
+const deadline = AbortSignal.timeout(30_000);
+const child = spawn(process.execPath, ['src/index.js'], {
+  cwd,
+  env: { ...process.env, PORT: '0' },
+  stdio: ['ignore', 'pipe', 'inherit'],
+});
+const closed = new Promise((resolve) => child.once('close', resolve));
+const lines = createInterface({ input: child.stdout });
+
+try {
+  const port = await new Promise((resolve, reject) => {
+    child.once('error', reject);
+    closed.then((code) =>
+      reject(new Error(`Server stopped with code ${code}.`)),
+    );
+    deadline.addEventListener('abort', () => reject(deadline.reason), {
+      once: true,
+    });
+    lines.on('line', (line) => {
+      const match = /^ClubFlow API listening on port (\d+)$/.exec(line);
+      if (match) resolve(Number(match[1]));
+    });
+  });
+  const base = `http://127.0.0.1:${port}`;
+  const [page, api] = await Promise.all([
+    fetch(base, { signal: deadline }),
+    fetch(`${base}/api/campaign`, { signal: deadline }),
+  ]);
+  if (!page.ok || !(await page.text()).includes('id="root"')) {
+    throw new Error(`Built front end unavailable at / (HTTP ${page.status}).`);
+  }
+  if (!api.ok || !(await api.json()).campaign?.id) {
+    throw new Error(`Seeded campaign unavailable (HTTP ${api.status}).`);
+  }
+  console.log(
+    `PASS startup: / and /api/campaign returned 200 after ${Math.round(performance.now() - started)} ms (fresh seed twice).`,
+  );
+} finally {
+  child.kill();
+  await closed;
+  lines.close();
+}

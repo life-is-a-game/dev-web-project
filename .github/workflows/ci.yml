@@ -1,0 +1,89 @@
+name: ClubFlow gates
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Formatter
+            script: format:check
+          - name: Linter
+            script: lint
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts
+      - run: npm run ${{ matrix.script }}
+
+  policy:
+    name: Repository policy and reachable history
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - run: node checks/pa5/policy.mjs --tree HEAD
+      - run: node checks/pa5/policy.mjs --history
+
+  integration:
+    name: Build and test (Node 22, PostgreSQL 17)
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: clubflow_test
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - '5432:5432'
+        options: >-
+          --health-cmd "pg_isready -U postgres -d clubflow_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      DATABASE_URL: postgres://postgres@127.0.0.1:5432/clubflow_test
+      APP_NOW: '2026-11-18T09:00'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: Prepare the isolated test environment
+        run: |
+          key=$(node -p 'require("node:crypto").randomBytes(48).toString("hex")')
+          echo "::add-mask::$key"
+          printf 'JWT_SECRET=%s\n' "$key" >> "$GITHUB_ENV"
+          printf 'UPLOAD_DIR=%s/clubflow-uploads\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
+          printf 'CLUBFLOW_CHECK_REPORT_DIR=%s/clubflow-reports\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
+      - run: npm ci --prefix client --ignore-scripts
+      - run: npm ci --prefix server --ignore-scripts
+      - run: npm --prefix client run build
+      - run: npm --prefix client test
+      - run: npm --prefix server test
+      - run: node checks/pa5/startup.mjs
+      - run: node checks/pa4/contract-each.mjs
+      - run: node checks/pa4/backend-checks.mjs
