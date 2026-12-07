@@ -333,3 +333,10 @@ Asked for: Demonstrate that the integration gates fail on bad input before packa
 Kept: The existing server tests and the correct missing-build diagnostic.
 Changed: The negative startup run on Windows Node 24 exposed a native libuv assertion after an HTTP 404. Commit a6303a7 consumes both responses and returns a controlled exit 1. Restoring the build returns 200 at both routes.
 Rejected: Treating a native crash as the intended failure. The reruns and gate statuses are recorded in checks/pa5/integration-red.txt.
+
+### 2026-12-07 — B3 · Clean copy and supported lint version
+Tool: Codex, npm and the local PostgreSQL installation.
+Asked for: Run the documented gates from a fresh copy before tagging the final build.
+Kept: All ten gate commands and the full output from the clean run. The existing client tests passed 7/7, server tests passed 54/54, and the contract and BACKEND checks reported zero failures.
+Changed: The clean install reported that ESLint 9 was unsupported. Updated to ESLint 10.16.0 in 61026b4 and reran the negative local proof.
+Rejected: Dropping the lint rules to clear the upgrade. The same undefined-name fixture still returns exit 1.
