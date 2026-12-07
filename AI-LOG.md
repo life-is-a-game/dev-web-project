@@ -305,3 +305,24 @@ Asked for: Complete PA#5 against the attached rubric, commit by work item, follo
 Kept: The PA#4 server, client, API contract, test suite, and earlier AI log entries.
 Changed: Archived the rubric and task in 939ddd8 and committed the work orders in 2b7a91a before implementing gates.
 Rejected: Treating a new PA#5 Actions run as earlier CI evidence. Git history has no pre-PA#5 Actions workflow.
+
+### 2026-12-07 — B1-H · Formatter, lint and staged policy
+Tool: Codex.
+Asked for: Implement the PA#5 local gates in the plan and prove that each can reject a bad change.
+Kept: The existing app, test assertions, API contract and seed.
+Changed: Added the formatter and linter in fb67de2, the staged and repository policy in 1898135, and temporary red and green fixtures in 0672a59.
+Rejected: Checking the working-tree copy in the hook, which would miss a forbidden file that was staged and then deleted locally. The fixture proves the staged file is still rejected.
+
+### 2026-12-07 — B1-K · GitHub Actions
+Tool: Codex and GitHub Actions.
+Asked for: Run the same checks on pushes and pull requests and collect red and green CI evidence.
+Kept: The same client and server tests, using Node 22 and an isolated PostgreSQL 17 service in CI.
+Changed: Added a92e38a. The first lab server run exposed a missing UPLOAD_DIR in the shell setup. The workflow now supplies a temporary upload directory and generates its own signing key. The integration job passed in both demonstration runs.
+Rejected: Weakening an application guard to make CI fail. The demo branch used an unused synthetic source file. GitHub runs 47795490717 and 47795940337 show the failure and recovery.
+
+### 2026-12-07 — B2 · Dossier and attribution
+Tool: Codex and Git.
+Asked for: Document the harness, incidents and human approvals, and score the result against the rubric.
+Kept: The earlier AI log entries byte for byte and the original PA#4 report under archive/pa4.
+Changed: Mapped the source commit IDs in 42bf521 and cited the IDs reachable in this copy. Documented separate planned workstreams and the actual PA#5 workspace.
+Rejected: Claiming that both team members ran separate rehearsals. The final submission and oral demonstration remain team actions.
