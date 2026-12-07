@@ -340,3 +340,10 @@ Asked for: Run the documented gates from a fresh copy before tagging the final b
 Kept: All ten gate commands and the full output from the clean run. The existing client tests passed 7/7, server tests passed 54/54, and the contract and BACKEND checks reported zero failures.
 Changed: The clean install reported that ESLint 9 was unsupported. Updated to ESLint 10.16.0 in 61026b4 and reran the negative local proof.
 Rejected: Dropping the lint rules to clear the upgrade. The same undefined-name fixture still returns exit 1.
+
+### 2026-12-07 — PA5 revision · CI and milestone history
+Tool: Codex, GitHub Actions, and Git.
+Asked for: Rerun PA4, strengthen the PA5 gates and history evidence, then package the revised PA5 submission.
+Kept: The existing tests, deployment checks, source files and earlier entries in this log.
+Changed: GitHub Actions run 47822771373 passed both archived PA4 jobs. The combined screenshot includes the PA4 replay and PA5 gates. Compared the old ZIP heads to the copied Git trees and recorded the matching commit IDs.
+Rejected: Counting the archival replays as contemporaneous PA4 runs or splitting old commits for credit. This revision records new work at the time it was performed.
