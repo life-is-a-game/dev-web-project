@@ -1,51 +1,29 @@
-# ClubFlow agent instructions (PA#4)
+# ClubFlow agent instructions
 
-ClubFlow is one app that grows over the milestones. PA#4 adds the Express server in `server/` behind the PA#3 front end. The PA#4 rubric (`course/pa4/rubric.pdf`) defines what earns marks; the ClubFlow final project brief (`course/ClubFlow-final-project-brief.pdf`) defines the recruitment rules; the contract in `docs/api/` defines every request and answer. Read `brief.md` for the current requests and their work orders.
+ClubFlow runs a single recruitment campaign. Read [brief.md](brief.md) for the current work order, [the course brief](course/ClubFlow-final-project-brief.pdf) for the rules and [the API contract](docs/api/README.md) for request and response shapes.
 
-## Repository layout
+## Stack and layout
 
-The root holds what the current milestone hands in: `server/`, `client/`, `docs/api/`, this file, `BACKEND.md`, `FRONTEND.md`, `brief.md`, `AI-LOG.md` and `SELF_ASSESSMENT_REPORT.md`. Assignment materials go in `course/` (`course/paN/` for one milestone), the course checker in `tools/`, a milestone's verification scripts and results in `checks/paN/`, and finished milestones' deliverables that are no longer handed in under `archive/paN/`. Each submitted commit gets an annotated tag `paN-submitted`. Never move `server/`, `client/`, `mock/`, `docs/api/` or the root documents: the graders look for them there. The PA#3 mock in `mock/` stays for front-end work and follows the PA#3 contract; it is not marked in PA#4.
-
-## Server stack
-
-- Node 22 (the graders use `node:22-slim`), Express 5, ES modules, in `server/` with its own `package.json` and committed `package-lock.json`.
-- PostgreSQL 17 through `pg` (node-postgres), found only through `DATABASE_URL`. Schema in `server/db/schema.sql`; `npm run seed` drops and recreates it and loads the brief's example, so it gives the same state every time.
-- `jsonwebtoken` (HS256, 8-hour expiry, `JWT_SECRET`), `bcryptjs` for password hashes, `multer` with memory storage for the CV upload.
-- Tests: Node's built-in `node:test` and `fetch` against the app started on a free port. No test library.
-- Every variable the server reads is in `server/.env.example` with a placeholder: `PORT`, `DATABASE_URL`, `JWT_SECRET`, `UPLOAD_DIR`, `APP_NOW`. Only `server/src/config.js` reads `process.env`.
-- `server/src/` is split into `routes/`, `middleware/`, `db/` (data access) and `services/` (rules that do not touch HTTP).
-
-## Front-end stack
-
-React 19 + Vite in `client/`; React Router (`HashRouter`); plain bundled CSS; controlled React forms; one request helper in `client/src/recruitment/api.jsx` with relative `/api` paths; `client/vite.config.js` forwards `/api` to `http://localhost:3001` for both `dev` and `preview`. Rebuild `client/dist/` after the last client change.
+- Node 22, Express 5 and ES modules in `server/`. PostgreSQL 17 via `pg`. Only `server/src/config.js` reads environment variables. The schema and repeatable demo seed live in `server/db/`.
+- React 19, Vite, HashRouter and plain CSS in `client/`. Use the existing relative-URL API helper. The built client is served at the API origin. `mock/` remains the PA#3 mock.
+- Routes handle HTTP, middleware handles cross-cutting checks, DB modules use parameterized queries, and services hold business rules. Keep `server/`, `client/`, `mock/`, `docs/api/`, and the submitted root documents at their current paths.
 
 ## Never
 
-1. Never commit `.env`, a database file, uploaded files or any real secret. `server/.env`, `uploads/` and `node_modules/` stay ignored.
-2. Never write a secret value or a fallback for one in code (`process.env.JWT_SECRET || 'secret'`). Without `JWT_SECRET` or `DATABASE_URL` the server stops with a message.
-3. Never build a query from strings: no request value inside a template string or joined with `+` in SQL. Every value is a `$n` parameter; any column or sort name comes from a fixed list.
-4. Never call `cors()`, and never send `Access-Control-Allow-Origin`. The Vite proxy makes the app same-origin.
-5. Never take the role or the user from the request body or the URL. Both come from a verified JWT (`jwt.verify` with `algorithms: ['HS256']`, never `jwt.decode`).
-6. Never answer with a stack trace or a raw database error. One error handler turns every failure into the error shape of `docs/api/README.md`.
-7. Never store a CV before every check has passed: the first bytes are `%PDF-`, the size is at most 5 MiB, and the file name is one the server makes up.
-8. Never send an internal note or a screening decision to an applicant or an interviewer, in any answer.
-9. Never add a package that needs an install script (native `bcrypt`, `sharp`, `better-sqlite3`, an ORM that downloads an engine). Install with `npm ci --ignore-scripts`.
-10. Never change a test, the contract or the seed to make something pass. Stop and say what disagrees. A contract change is its own commit, before the code, with a dated line in `## Changes`.
-11. Never edit `server/test/` while implementing. Read `git diff -- server/test` after every implementation step and reject any change there.
-12. Never call an endpoint that is not in `docs/api/README.md` from the client, write an absolute API URL in browser code, or write business data into a component.
-13. Never rewrite Git history or invent prompts, log entries, check results or human contributions.
+- Commit .env files, database files, real CVs, uploads or credentials. Use synthetic fixtures and an isolated database. The seed resets its target schema.
+- Construct SQL from request text. Bind values and select any identifiers from fixed lists. Never trust a supplied role or user ID. Verify JWTs with HS256 and require a runtime key.
+- Add CORS, absolute browser API URLs or routes missing from the contract. Use the shared error shape. Keep internal notes and screening decisions out of non-Executive responses.
+- Accept a CV before checking the first bytes and 5 MiB maximum. Store it under a server-generated name.
+- Skip or weaken tests, lint, the contract or the seed to pass a gate. Use a separate, dated contract change when behavior must change. Add the failing rule test first, commit it, then implement, and review `git diff -- server/test docs/api`.
+- Do not run installs with lifecycle scripts enabled, rewrite history, or invent authorship, prompts, check results or incident dates. Obtain the team's approval for irreversible actions on shared systems.
 
-## Order of work
+## Checks
 
-1. Contract change first, committed, with `## Changes`.
-2. For each rule R1–R8 and flaw S1–S5: write the test (named with the id first, real HTTP requests, including the request that must succeed), run it, see it fail for the right reason, commit it.
-3. Then the code, in its own commit, until the test passes without touching the test.
-4. After each step: `npm test` in `server/`, `git diff -- server/test docs/api`, and an `AI-LOG.md` entry under `## PA#4`.
+Use the setup in [HARNESS.md](HARNESS.md#3-how-to-run-them). Run the same commands from the root as Actions:
 
-## Done means
+- `npm run format:check` and `npm run lint`
+- `node checks/pa5/policy.mjs --tree HEAD` and `node checks/pa5/policy.mjs --history`
+- `npm --prefix client run build`, `npm --prefix client test`, and `npm --prefix server test`
+- `node checks/pa5/startup.mjs`, `node checks/pa4/contract-each.mjs`, and `node checks/pa4/backend-checks.mjs`
 
-- `npm ci --ignore-scripts`, `npm test` on an empty database, `npm run seed` twice, `npm start` within 30 s, from a clean copy.
-- Every example of `docs/api/` passes `node tools/contract-check.mjs` on a freshly seeded server, one file at a time (`checks/pa4/contract-each.mjs`).
-- Every check of `BACKEND.md` passes on a fresh seed (`checks/pa4/backend-checks.mjs`).
-- C1–C11 walk from `client/dist/` on the server, data still there after a restart, a 401 after a new `JWT_SECRET` leads to sign-in with a message.
-- `git log --all -p` holds no `.env`, password connection string or JWT key.
+Enable the staged guard with `git config core.hooksPath .githooks`. Keep a short, dated AI log entry after each work order and retain earlier entries verbatim.
