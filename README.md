@@ -12,9 +12,9 @@ results.
 | PA#2 | Responsive prototype of the three Executive screens | [PA#2 archive](archive/pa2/) |
 | PA#3 | React front end in `client/`, API contract in `docs/api/`, mock in `mock/` | History through `a29b7b6` |
 | PA#4 | Express server that takes the mock's place on port 3001 | History through `40cbf15`, [backend guide](BACKEND.md) |
-| PA#5 | Automated gates and the AI dossier | Tag `final`, [HARNESS.md](HARNESS.md) |
+| PA#5 | Automated gates and the AI dossier | Tag `final` inside the revised ZIP. GitHub tag `pa5-final-v2`. [HARNESS.md](HARNESS.md) |
 
-Check out `final` for the PA#6 demo. [PA#5 setup and gate commands](HARNESS.md#3-how-to-run-them)
+Check out `final` inside the revised ZIP or `pa5-final-v2` from GitHub for the PA#6 demo. [PA#5 setup and gate commands](HARNESS.md#3-how-to-run-them)
 
 ## Repository layout
 
