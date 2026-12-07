@@ -1,0 +1,13 @@
+{
+  "name": "clubflow-harness",
+  "private": true,
+  "scripts": {
+    "format:check": "prettier --check --no-error-on-unmatched-pattern package.json client/package.json server/package.json .prettierrc.json eslint.config.mjs \".github/workflows/*.{yml,yaml}\" \"checks/pa5/*.mjs\"",
+    "lint": "eslint --max-warnings 0"
+  },
+  "devDependencies": {
+    "eslint": "9.39.1",
+    "globals": "16.5.0",
+    "prettier": "3.6.2"
+  }
+}
