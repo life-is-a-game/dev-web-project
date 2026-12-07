@@ -9,12 +9,12 @@ results.
 
 | Milestone | What it adds | Submitted as |
 | --- | --- | --- |
-| PA#2 | Responsive prototype of the three Executive screens | tag `pa2-submitted`; deliverables in [archive/pa2](archive/pa2/) |
-| PA#3 | React front end in `client/`, API contract in `docs/api/`, mock in `mock/` | tag `pa3-submitted` |
-| PA#4 | Express server that takes the mock's place on port 3001 | — |
-| PA#5 | — | — |
+| PA#2 | Responsive prototype of the three Executive screens | [PA#2 archive](archive/pa2/) |
+| PA#3 | React front end in `client/`, API contract in `docs/api/`, mock in `mock/` | History through `a29b7b6` |
+| PA#4 | Express server that takes the mock's place on port 3001 | History through `40cbf15`, [backend guide](BACKEND.md) |
+| PA#5 | Automated gates and the AI dossier | Tag `final`, [HARNESS.md](HARNESS.md) |
 
-Check out a tag (`git checkout pa3-submitted`) to see a milestone exactly as it was handed in.
+Check out `final` for the PA#6 demo. [PA#5 setup and gate commands](HARNESS.md#3-how-to-run-them)
 
 ## Repository layout
 
@@ -33,11 +33,26 @@ AI-LOG.md      Log of assistant use, one heading per milestone
 SELF_ASSESSMENT_REPORT.md
 ```
 
-## Run it
+## Run the real API
+
+Use Node 22 and PostgreSQL 17. Create an empty demo database and fill in
+`server/.env` from [`server/.env.example`](server/.env.example). The seed resets its target schema.
+
+```sh
+npm ci --prefix client --ignore-scripts
+npm ci --prefix server --ignore-scripts
+npm --prefix client run build
+npm --prefix server run seed
+npm --prefix server start
+```
+
+Browse `http://localhost:3001`. Demo accounts and routes are in [FRONTEND.md](FRONTEND.md).
+
+## Run the PA#3 mock
 
 ```sh
 node mock/server.mjs                 # terminal 1, from the root (MOCK_MODE=normal|slow|error|empty)
-cd client && npm ci && npm run dev   # terminal 2
+cd client && npm ci --ignore-scripts && npm run dev   # terminal 2
 ```
 
 Check the contract against a freshly started mock:
