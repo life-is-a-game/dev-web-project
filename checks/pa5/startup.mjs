@@ -43,15 +43,19 @@ try {
     fetch(base, { signal: deadline }),
     fetch(`${base}/api/campaign`, { signal: deadline }),
   ]);
-  if (!page.ok || !(await page.text()).includes('id="root"')) {
+  const [html, payload] = await Promise.all([page.text(), api.text()]);
+  if (!page.ok || !html.includes('id="root"')) {
     throw new Error(`Built front end unavailable at / (HTTP ${page.status}).`);
   }
-  if (!api.ok || !(await api.json()).campaign?.id) {
+  if (!api.ok || !JSON.parse(payload).campaign?.id) {
     throw new Error(`Seeded campaign unavailable (HTTP ${api.status}).`);
   }
   console.log(
     `PASS startup: / and /api/campaign returned 200 after ${Math.round(performance.now() - started)} ms (fresh seed twice).`,
   );
+} catch (error) {
+  console.error(`FAIL startup: ${error.message}`);
+  process.exitCode = 1;
 } finally {
   child.kill();
   await closed;
