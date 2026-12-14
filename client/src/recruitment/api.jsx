@@ -12,8 +12,8 @@ export const API = {
 export const applicationPath = (id, action = '') =>
   API.applications + '/' + encodeURIComponent(id) + (action ? '/' + action : '');
 
-export async function send(path, { token, method = 'GET', body, signal, file = false } = {}) {
-  const headers = {};
+export async function send(path, { token, method = 'GET', body, signal, file = false, headers: requestHeaders, includeETag = false } = {}) {
+  const headers = { ...requestHeaders };
   if (token) headers.Authorization = 'Bearer ' + token;
   if (body && !(body instanceof FormData)) headers['Content-Type'] = 'application/json';
   const response = await fetch(path, {
@@ -26,7 +26,9 @@ export async function send(path, { token, method = 'GET', body, signal, file = f
       ...data?.error, status: response.status,
     });
   }
-  return file ? response.blob() : response.json();
+  if (file) return response.blob();
+  const data = await response.json();
+  return includeETag ? { ...data, etag: response.headers.get('ETag') } : data;
 }
 
 const sessionKey = 'clubflow-pa3-session';

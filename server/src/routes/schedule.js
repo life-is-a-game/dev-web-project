@@ -2,11 +2,12 @@
 import { Router } from 'express';
 import { requireRole } from '../middleware/auth.js';
 import { fail, jsonBody, missing, validate } from '../middleware/errors.js';
-import { pool, transaction } from '../db/pool.js';
+import { transaction } from '../db/pool.js';
 import { loadSetup, loadState } from '../db/campaign.js';
 import * as store from '../db/schedule.js';
 import { durations } from '../services/validation.js';
 import { generateRows, isDate, isTime, scheduleRows } from '../services/scheduling.js';
+import { requireScheduleRevision, scheduleRevision } from '../services/schedule-revision.js';
 
 export const scheduleRouter = Router();
 scheduleRouter.use(requireRole('executive'));
@@ -20,8 +21,8 @@ const rowView = (row) => ({
 });
 
 // Everything the rules need, read in one place: the state, the setup, the saved draft and the applications.
-async function context(db, options) {
-  const state = await loadState(db, options);
+async function context(db) {
+  const state = await loadState(db, { lock: true });
   const setup = await loadSetup(db, state);
   const schedule = await store.loadSchedule(db);
   const applications = await store.schedulingApplications(db);
@@ -38,15 +39,22 @@ function answer({ setup, schedule, applications }, shown = schedule) {
   return { schedule: scheduleView(shown, scheduleRows(shown, applications, setup)), setup };
 }
 
+function sendSchedule(res, data) {
+  res.set('ETag', scheduleRevision(data)).json(data);
+}
+
 scheduleRouter.get('/', async (req, res) => {
-  res.json(answer(await context(pool)));
+  const result = await transaction(async (db) => answer(await context(db)));
+  sendSchedule(res, result);
 });
 
 scheduleRouter.post('/generate', async (req, res) => {
   const { date, start, end, duration } = jsonBody(req);
   const result = await transaction(async (db) => {
-    const ctx = await context(db, { lock: true });
+    const ctx = await context(db);
     locked(ctx.state);
+    const tag = req.get('If-Match');
+    if (ctx.schedule || tag) requireScheduleRevision(tag, answer(ctx), fail);
     const fields = {};
     if (!isDate(date) || date <= ctx.state.row.closes_at.slice(0, 10)) fields.date = 'Choose a date after applications close.';
     if (!isTime(start)) fields.start = 'Enter a valid start time.';
@@ -61,7 +69,7 @@ scheduleRouter.post('/generate', async (req, res) => {
     await store.saveSchedule(db, { ...schedule, rows });
     return { schedule: scheduleView(schedule, rows), setup };
   });
-  res.json(result);
+  sendSchedule(res, result);
 });
 
 function rowErrors(rows, draftRows, setup) {
@@ -82,11 +90,13 @@ function rowErrors(rows, draftRows, setup) {
 async function editRows(req, store_) {
   const { rows } = jsonBody(req);
   return transaction(async (db) => {
-    const ctx = await context(db, { lock: true });
+    const ctx = await context(db);
     locked(ctx.state);
     if (!ctx.schedule) missing();
-    const draftRows = scheduleRows(ctx.schedule, ctx.applications, ctx.setup);
-    validate(rowErrors(rows, draftRows, ctx.setup));
+    const draft = answer(ctx);
+    const tag = req.get('If-Match');
+    if (store_ || tag) requireScheduleRevision(tag, draft, fail);
+    validate(rowErrors(rows, draft.schedule.rows, ctx.setup));
     const edited = {
       ...ctx.schedule,
       rows: rows.map(({ applicationId, start, interviewerId, roomId }) => ({ applicationId, start, interviewerId, roomId })),
@@ -97,15 +107,17 @@ async function editRows(req, store_) {
 }
 
 scheduleRouter.post('/check', async (req, res) => { res.json(await editRows(req, false)); });
-scheduleRouter.post('/save', async (req, res) => { res.json(await editRows(req, true)); });
+scheduleRouter.post('/save', async (req, res) => { sendSchedule(res, await editRows(req, true)); });
 
 scheduleRouter.post('/confirm', async (req, res) => {
   const result = await transaction(async (db) => {
-    const ctx = await context(db, { lock: true });
+    const ctx = await context(db);
     const { state, schedule } = ctx;
     locked(state);
     if (!schedule) missing();
-    const rows = scheduleRows(schedule, ctx.applications, ctx.setup);
+    const draft = answer(ctx);
+    requireScheduleRevision(req.get('If-Match'), draft, fail);
+    const { rows } = draft.schedule;
     const ids = [
       ...rows.filter((row) => row.status !== 'Proposed').map((row) => row.applicationId),
       ...ctx.applications.filter((app) => app.status === 'submitted').map((app) => app.id),
@@ -116,9 +128,9 @@ scheduleRouter.post('/confirm', async (req, res) => {
         { applicationIds: ids });
     }
     await store.setScheduleStatus(db, 'confirmed');
-    return answer({ ...ctx, schedule: { ...schedule, status: 'confirmed' } });
+    return { ...draft, schedule: { ...draft.schedule, status: 'confirmed' } };
   });
-  res.json(result);
+  sendSchedule(res, result);
 });
 
 scheduleRouter.post('/complete', async (req, res) => {

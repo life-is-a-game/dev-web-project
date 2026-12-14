@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { setTimeout as delay } from 'node:timers/promises';
 import { endTime, generateRows, isDate, isTime, scheduleRows } from './scheduling.mjs';
 import { campaignErrors, durations, emailValid, setupErrors, textValid, uniqueList } from './validation.mjs';
+import { requireScheduleRevision, scheduleRevision } from '../server/src/services/schedule-revision.js';
 
 const dataFile = new URL('./data/seed.json', import.meta.url);
 const { now: startTime, users, campaign, setup: initialSetup, applications } = JSON.parse(await readFile(dataFile, 'utf8'));
@@ -37,7 +38,10 @@ const locked = () => { if (confirmed()) fail(409, 'locked', 'The schedule is con
 const missing = () => fail(404, 'not_found', 'The requested record was not found.');
 const result = (body, status = 200) => ({ body, status });
 const draftResult = () => result({ campaign: draft, confirmed: confirmed(), accepting: accepting(), now });
-const scheduleResult = (value = schedule) => result({ schedule: value, setup });
+const scheduleResult = () => {
+  const body = { schedule, setup };
+  return { ...result(body), etag: scheduleRevision(body) };
+};
 
 async function payload(req, multipart = false) {
   const parts = [];
@@ -278,7 +282,10 @@ function rowErrors(rows) {
 
 async function scheduleRoutes(req, method, path) {
   requireRole(req, 'executive');
-  if (path === '/api/schedule' && method === 'GET') return scheduleResult();
+  if (path === '/api/schedule' && method === 'GET') {
+    refreshRows();
+    return scheduleResult();
+  }
   if (path === '/api/schedule/complete' && method === 'POST') {
     if (!confirmed() || interviewsComplete) fail(409, 'completion_unavailable', 'Confirm the schedule before marking interviews complete.');
     interviewsComplete = true;
@@ -288,6 +295,8 @@ async function scheduleRoutes(req, method, path) {
   if (path === '/api/schedule/generate' && method === 'POST') {
     const { date, start, end, duration } = await payload(req);
     locked();
+    const tag = req.headers['if-match'];
+    if (schedule || tag) requireScheduleRevision(tag, { schedule, setup }, fail);
     const fields = {};
     if (!isDate(date) || date <= published.closesAt.slice(0, 10)) fields.date = 'Choose a date after applications close.';
     if (!isTime(start)) fields.start = 'Enter a valid start time.';
@@ -305,18 +314,23 @@ async function scheduleRoutes(req, method, path) {
     locked();
     if (!schedule) missing();
     refreshRows();
+    const saving = path.endsWith('/save');
+    const tag = req.headers['if-match'];
+    if (saving || tag) requireScheduleRevision(tag, { schedule, setup }, fail);
     const fields = rowErrors(rows);
     validate(fields);
     const edited = { ...schedule, rows: rows.map(({ applicationId, start, interviewerId, roomId }) =>
       ({ applicationId, start, interviewerId, roomId })) };
     edited.rows = scheduleRows(edited, applications, setup);
-    if (path.endsWith('/save')) schedule = edited;
-    return scheduleResult(edited);
+    if (!saving) return result({ schedule: edited, setup });
+    schedule = edited;
+    return scheduleResult();
   }
   if (method === 'POST' && path === '/api/schedule/confirm') {
     locked();
     if (!schedule) missing();
     refreshRows();
+    requireScheduleRevision(req.headers['if-match'], { schedule, setup }, fail);
     const ids = [
       ...schedule.rows.filter((row) => row.status !== 'Proposed').map((row) => row.applicationId),
       ...applications.filter((app) => app.status === 'submitted').map((app) => app.id),
@@ -386,6 +400,7 @@ createServer(async (req, res) => {
     return;
   }
   const body = mode === 'empty' ? emptyLists(reply.body) : reply.body;
+  if (reply.etag) res.setHeader('ETag', reply.etag);
   res.writeHead(reply.status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
   res.end(JSON.stringify(body));
 }).listen(port, () => console.log('ClubFlow mock listening on', port, '(' + mode + ')'));
