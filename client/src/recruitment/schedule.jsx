@@ -15,7 +15,7 @@ function nextDay(dateTime) {
   return date.toISOString().slice(0, 10);
 }
 
-function AssignmentEditor({ row, setup, apply, cancel, action }) {
+function AssignmentEditor({ row, setup, apply, cancel, action, disabled }) {
   const [form, setForm] = useState(() => ({
     start: row.start ?? '', interviewerId: row.interviewerId ?? '', roomId: row.roomId ?? '',
   }));
@@ -52,7 +52,7 @@ function AssignmentEditor({ row, setup, apply, cancel, action }) {
       </div>
       <Feedback action={action} />
       <div className="actions">
-        <button type="submit" disabled={action.pending}>Apply assignment</button>
+        <button type="submit" disabled={disabled}>Apply assignment</button>
         <button type="button" className="secondary" disabled={action.pending} onClick={cancel}>Cancel edit</button>
       </div>
     </Form>
@@ -69,6 +69,7 @@ function ScheduleEditor({ data, campaign, accepting: initiallyAccepting, applica
   const [closesAt, setClosesAt] = useState(campaign.closesAt);
   const [edited, setEdited] = useState(false);
   const [schedule, setSchedule] = useState(data.schedule);
+  const [revision, setRevision] = useState(data.etag);
   const [form, setForm] = useState(schedule ? {
     date: schedule.date, start: schedule.start, end: schedule.end, duration: schedule.duration,
   } : {
@@ -81,7 +82,9 @@ function ScheduleEditor({ data, campaign, accepting: initiallyAccepting, applica
   const rowAction = useAction();
   const rows = schedule?.rows ?? [];
   const confirmed = schedule?.status === 'confirmed';
-  const disabled = confirmed || action.pending || rowAction.pending;
+  const stale = [action.error, rowAction.error].some((error) =>
+    ['schedule_changed', 'schedule_revision_required', 'not_found'].includes(error?.code));
+  const disabled = confirmed || stale || action.pending || rowAction.pending;
   const counts = Object.fromEntries(statuses.map((status) =>
     [status, rows.filter((row) => row.status === status).length]));
   const editRow = rows.find((row) => row.applicationId === editing);
@@ -95,6 +98,11 @@ function ScheduleEditor({ data, campaign, accepting: initiallyAccepting, applica
     ['In Conflict', rows.filter((row) => row.status === 'Conflict')],
     ['Unassigned', rows.filter((row) => row.status === 'Unassigned')],
   ].map((item) => Array.isArray(item) ? item[1].length > 0 && item[0] + ': ' + names(item[1]) + '.' : item).filter(Boolean);
+  function scheduleRequest(operation, body, { tag = revision, includeETag = true } = {}) {
+    return request(API.schedule + '/' + operation, {
+      method: 'POST', body, headers: tag ? { 'If-Match': tag } : {}, includeETag,
+    });
+  }
   function generate(event) {
     event.preventDefault();
     const errors = {};
@@ -103,34 +111,39 @@ function ScheduleEditor({ data, campaign, accepting: initiallyAccepting, applica
     if (!form.end || (form.start && form.end <= form.start)) errors.end = 'End must follow start.';
     if (Object.keys(errors).length) return action.invalid(errors);
     action.run(async () => {
-      const value = await request(API.schedule + '/generate', { method: 'POST', body: form });
+      const value = await scheduleRequest('generate', form);
       setSchedule(value.schedule);
       setSetup(value.setup);
+      setRevision(value.etag);
       setEdited(false);
       setEditing(null);
       setConfirming(false);
     }, 'Interview draft generated.');
   }
   function assign(id, body) {
+    if (disabled) return;
     rowAction.run(async () => {
       const changed = plain(rows).map((row) => row.applicationId === id ? { ...row, ...body } : row);
-      const value = await request(API.schedule + '/check', { method: 'POST', body: { rows: changed } });
+      const value = await scheduleRequest('check', { rows: changed }, { includeETag: false });
       setSchedule(value.schedule);
       setEdited(true);
       setEditing(null);
     }, id + ' checked. Save Changes to keep it.');
   }
   async function store() {
-    const value = await request(API.schedule + '/save', { method: 'POST', body: { rows: plain(rows) } });
+    const value = await scheduleRequest('save', { rows: plain(rows) });
     setSchedule(value.schedule);
+    setRevision(value.etag);
     setEdited(false);
+    return value.etag;
   }
   const save = () => action.run(store, 'Draft saved.');
   function confirm() {
     action.run(async () => {
-      if (edited) await store();
-      const value = await request(API.schedule + '/confirm', { method: 'POST' });
+      const tag = edited ? await store() : revision;
+      const value = await scheduleRequest('confirm', undefined, { tag });
       setSchedule(value.schedule);
+      setRevision(value.etag);
       setEditing(null);
       setConfirming(false);
     }, 'Schedule confirmed.');
@@ -200,7 +213,7 @@ function ScheduleEditor({ data, campaign, accepting: initiallyAccepting, applica
     </Panel>}
     <Feedback action={{ error: editRow ? null : rowAction.error, message: edited ? rowAction.message : '' }} />
     {editRow && !confirmed && <AssignmentEditor key={editing} row={editRow} setup={setup} action={rowAction}
-      apply={assign} cancel={() => setEditing(null)} />}
+      apply={assign} cancel={() => setEditing(null)} disabled={disabled} />}
     {schedule && <div className="actions">
       <button type="button" className="secondary" disabled={!rows.length} onClick={exportSchedule}>Export schedule CSV</button>
       <button type="button" className="secondary" disabled={disabled} onClick={save}>Save Changes</button>
@@ -220,13 +233,14 @@ function ScheduleEditor({ data, campaign, accepting: initiallyAccepting, applica
       </div>
     </Panel>}
     <Feedback action={action} />
+    {stale && <button type="button" className="secondary" onClick={() => window.location.reload()}>Reload schedule</button>}
     {confirmed && <div><ActionLink to="/executive/results">Continue to Final Results</ActionLink></div>}
   </div>;
 }
 
 export function Schedule() {
   return <Page title="Interview Scheduling" label="Executive">
-    <Remote paths={[API.schedule, API.campaign, API.applications]}>{(data, { campaign, accepting }, { applications }) =>
+    <Remote paths={[API.schedule, API.campaign, API.applications]} etagPath={API.schedule}>{(data, { campaign, accepting }, { applications }) =>
       <ScheduleEditor data={data} campaign={campaign} accepting={accepting} applications={applications} />}</Remote>
   </Page>;
 }

@@ -358,7 +358,7 @@ async function send(req) {
     const t0 = Date.now();
     const r = await fetch(BASE + p + query, { method: req.method, headers, body, signal: ctl.signal, redirect: 'manual' });
     const text = await r.text();
-    return { status: r.status, type: r.headers.get('content-type') || '', text, ms: Date.now() - t0 };
+    return { status: r.status, type: r.headers.get('content-type') || '', etag: r.headers.get('etag'), text, ms: Date.now() - t0 };
   } catch (e) {
     return { error: e.name === 'AbortError' ? `no answer within ${TIMEOUT_MS / 1000} s` : `${e.cause?.code || e.message}` };
   } finally {
@@ -537,6 +537,14 @@ async function main() {
     }
     try {
       for (const k of Object.keys(req.headers)) req.headers[k] = await fillTokens(req.headers[k], acc.accounts, loginExample);
+      const revisionHeader = Object.keys(req.headers).find((k) =>
+        k.toLowerCase() === 'if-match' && req.headers[k] === '{{schedule-etag}}');
+      if (revisionHeader) {
+        const headers = Object.fromEntries(Object.entries(req.headers).filter(([k]) => k.toLowerCase() === 'authorization'));
+        const current = await send({ method: 'GET', target: '/api/schedule', headers });
+        if (current.status !== 200 || !current.etag) throw new Error('{{schedule-etag}}: could not read the current schedule ETag');
+        req.headers[revisionHeader] = current.etag;
+      }
       req.target = await fillTokens(req.target, acc.accounts, loginExample);
       req.body = await fillTokens(req.body, acc.accounts, loginExample);
     } catch (e) {
@@ -549,7 +557,7 @@ async function main() {
       else problems.push(`${req.method} ${p} is not in the endpoint table of docs/api/README.md`);
     }
     let got = null;
-    if (!problems.some((p) => /sign|token|…/.test(p))) {
+    if (!problems.some((p) => /sign|token|schedule-etag|…/.test(p))) {
       got = await send(req);
       if (got.error) problems.push(`no answer: ${got.error}`);
       else {
