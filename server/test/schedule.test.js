@@ -6,7 +6,14 @@ let api;
 before(async () => { api = await startApi(); });
 after(async () => { await api.stop(); });
 
-const exec = (method, path, body) => api.call(method, path, { as: 'exec', body });
+const exec = async (method, path, body) => {
+  const headers = {};
+  if (method === 'POST' && ['/api/schedule/generate', '/api/schedule/save', '/api/schedule/confirm'].includes(path)) {
+    const draft = await api.call('GET', '/api/schedule', { as: 'exec' });
+    headers['If-Match'] = draft.headers.get('etag');
+  }
+  return api.call(method, path, { as: 'exec', body, headers });
+};
 const review = (id, body) => exec('PATCH', '/api/applications/' + id + '/review', body);
 const row = (applicationId, start, interviewerId, roomId) => ({ applicationId, start, interviewerId, roomId });
 const day = { date: '2026-11-24', start: '09:00', end: '10:20', duration: 20 };
