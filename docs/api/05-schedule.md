@@ -4,6 +4,10 @@ One interview date per campaign. The draft holds one row for each shortlisted ap
 
 **Schedule answer:** `setup` (see [03-setup.md](03-setup.md)) and `schedule`, which is null before the first draft, or: `date`, `start`, `end`, `duration`, `status` (`draft` or `confirmed`) and `rows`.
 
+**Draft revision.** `GET /api/schedule` and successful generate, save and confirm responses send an `ETag` for the saved snapshot. Send that exact value, including quotes, as `If-Match` when saving, confirming or regenerating an existing draft. A missing tag returns 428 `schedule_revision_required`. A mismatched tag returns 412 `schedule_changed` and leaves the schedule as it was. After a conflict, reload the schedule before reapplying edits.
+
+The first generate can omit the tag when no draft exists. A supplied tag is checked even before the first generate. The read-only check endpoint also validates a tag when supplied. Keep the last saved tag through previews, and use the tag returned by a successful save if confirming next.
+
 **Row:** `applicationId`, `name`, `position`, `start`, `interviewerId`, `roomId` (the last three null when nothing is assigned), `status`, `reason` and `conflicts` (the ids of every application it overlaps).
 
 | `status` | Meaning |
@@ -136,6 +140,7 @@ An interview day before applications close, an inverted window and an unknown du
 ```http
 POST /api/schedule/generate
 Authorization: Bearer {{token:exec}}
+If-Match: {{schedule-etag}}
 Content-Type: application/json
 
 {"date": "2026-11-20", "start": "10:00", "end": "09:00", "duration": 25}
@@ -153,6 +158,7 @@ Generate the draft.
 ```http
 POST /api/schedule/generate
 Authorization: Bearer {{token:exec}}
+If-Match: {{schedule-etag}}
 Content-Type: application/json
 
 {"date": "2026-11-24", "start": "09:00", "end": "10:20", "duration": 20}
@@ -269,6 +275,7 @@ Save Changes, with the conflict.
 ```http
 POST /api/schedule/save
 Authorization: Bearer {{token:exec}}
+If-Match: {{schedule-etag}}
 Content-Type: application/json
 
 {"rows": [{"applicationId": "A01", "start": "09:00", "interviewerId": "u-content", "roomId": "r1"}, {"applicationId": "A02", "start": "09:00", "interviewerId": "u-comms", "roomId": "r2"}]}
@@ -344,6 +351,7 @@ Refused, naming the two applications.
 ```http
 POST /api/schedule/confirm
 Authorization: Bearer {{token:exec}}
+If-Match: {{schedule-etag}}
 ```
 
 ```http
@@ -358,6 +366,7 @@ Move A02 to 09:20 and save.
 ```http
 POST /api/schedule/save
 Authorization: Bearer {{token:exec}}
+If-Match: {{schedule-etag}}
 Content-Type: application/json
 
 {"rows": [{"applicationId": "A01", "start": "09:00", "interviewerId": "u-content", "roomId": "r1"}, {"applicationId": "A02", "start": "09:20", "interviewerId": "u-comms", "roomId": "r2"}]}
@@ -375,6 +384,7 @@ Approve & Confirm Schedule.
 ```http
 POST /api/schedule/confirm
 Authorization: Bearer {{token:exec}}
+If-Match: {{schedule-etag}}
 ```
 
 ```http
@@ -389,6 +399,7 @@ A confirmed schedule cannot be generated again.
 ```http
 POST /api/schedule/generate
 Authorization: Bearer {{token:exec}}
+If-Match: {{schedule-etag}}
 Content-Type: application/json
 
 {"date": "2026-11-24", "start": "09:00", "end": "10:20", "duration": 20}
@@ -409,3 +420,4 @@ Content-Type: application/json
 - 2026-11-30 — `reason` of a Conflict names the other application and what they share.
 - 2026-11-30 — Field and error tables, and 400/403/409 examples.
 - 2026-12-07 — PA#4: the file starts with the requests that build its state on a fresh seed: shortlist A01 and A02 and reject Student B's A09.
+- 2026-12-14 — Draft revision checks prevent stale Executive tabs from overwriting or confirming a changed schedule.
