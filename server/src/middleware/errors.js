@@ -43,7 +43,6 @@ function toApiError(error) {
 }
 
 // Express recognises an error handler by its four parameters.
-// eslint-disable-next-line no-unused-vars
 export function errorHandler(error, req, res, next) {
   let known = toApiError(error);
   if (!known) {

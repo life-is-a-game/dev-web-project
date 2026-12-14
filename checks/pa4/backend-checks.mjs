@@ -7,22 +7,24 @@
 // A check is a `### <id> …` heading under `## 5. Rules and checks`, with its http pairs and curl lines.
 // S2 has commands instead of requests: this script runs the same two (the history search, and the
 // server started with an empty JWT_SECRET).
-// The server reads server/.env (or the environment) for DATABASE_URL and JWT_SECRET.
-// Writes checks/pa4/backend-checks.txt.
+// Seed and start use CLUBFLOW_TEST_DATABASE_URL and a disposable upload directory.
+// Writes backend-checks.txt to CLUBFLOW_CHECK_REPORT_DIR or checks/pa4/.
 import { spawn, spawnSync } from 'node:child_process';
 import { cpSync, mkdtempSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { testEnvironment } from '../pa5/test-env.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const server = path.join(root, 'server');
 const here = path.join(root, 'checks', 'pa4');
+const reportDir = path.resolve(root, process.env.CLUBFLOW_CHECK_REPORT_DIR || here);
 const arg = (name, fallback) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : fallback);
 const port = arg('--port', '3102');
 const only = arg('--only', null);
 const base = 'http://localhost:' + port;
-const env = { ...process.env, PORT: port };
+const env = { ...testEnvironment(), PORT: port };
 
 const backend = readFileSync(path.join(root, 'BACKEND.md'), 'utf8');
 const section = backend.split(/^## 5\. Rules and checks\s*$/m)[1].split(/^## /m)[0];
@@ -119,5 +121,8 @@ for (const check of checks) {
 }
 const tail = 'Checks: ' + checks.length + ', FAIL lines: ' + fails + '\n';
 console.log(tail);
-if (!only) writeFileSync(path.join(here, 'backend-checks.txt'), log + tail);
-process.exit(fails ? 1 : 0);
+if (!only) {
+  mkdirSync(reportDir, { recursive: true });
+  writeFileSync(path.join(reportDir, 'backend-checks.txt'), log + tail);
+}
+process.exitCode = fails ? 1 : 0;
