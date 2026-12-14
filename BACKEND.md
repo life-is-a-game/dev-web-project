@@ -18,10 +18,11 @@ In `server/`:
 ```sh
 npm ci --ignore-scripts
 cp .env.example .env      # then set DATABASE_URL and a long random JWT_SECRET
-npm test                  # on an empty database; the tests seed it themselves
 npm run seed              # drops and recreates the tables, loads the brief's example; same state every time
 npm start                 # http://localhost:3001/ (the API under /api, client/dist/ at /)
 ```
+
+To run `npm test`, set `CLUBFLOW_TEST_DATABASE_URL` to a separate local test database as described in [HARNESS.md](HARNESS.md#3-how-to-run-them). The tests reset that database and use a temporary upload directory.
 
 Each variable of `server/.env.example`:
 
