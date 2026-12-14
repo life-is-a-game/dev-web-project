@@ -60,6 +60,7 @@ Generate the draft.
 ```http
 POST /api/schedule/generate
 Authorization: Bearer {{token:exec}}
+If-Match: {{schedule-etag}}
 Content-Type: application/json
 
 {"date": "2026-11-24", "start": "09:00", "end": "10:20", "duration": 20}
@@ -91,6 +92,7 @@ Confirm the schedule.
 ```http
 POST /api/schedule/confirm
 Authorization: Bearer {{token:exec}}
+If-Match: {{schedule-etag}}
 ```
 
 ```http
