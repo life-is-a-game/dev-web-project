@@ -34,7 +34,6 @@ function fixture(t) {
     'tools/contract-check.mjs',
   ]) {
     const source = new URL(`../../${file}`, import.meta.url);
-    if (!existsSync(source)) continue;
     const target = path.join(root, file);
     mkdirSync(path.dirname(target), { recursive: true });
     copyFileSync(source, target);
@@ -43,10 +42,13 @@ function fixture(t) {
   const uploads = path.join(root, 'app-uploads');
   const report = path.join(root, 'reports/contract-each.json');
   const seedLog = path.join(root, 'server/seed-result.json');
+  write('app-uploads/keep.pdf', 'existing fixture');
   write(
     'server/src/db/seed.js',
     `
     const fs = require('node:fs');
+    const path = require('node:path');
+    fs.writeFileSync(path.join(process.env.UPLOAD_DIR, 'seed.pdf'), 'fixture');
     fs.writeFileSync('seed-result.json', JSON.stringify({
       database: process.env.DATABASE_URL, uploads: process.env.UPLOAD_DIR,
     }));
@@ -127,6 +129,7 @@ test('startup requires a test DB and sends the seed only to disposable targets',
   assert.equal(seed.database, database);
   assert.notEqual(seed.uploads, repo.uploads);
   assert.equal(existsSync(seed.uploads), false, 'clean up test uploads');
+  assert.equal(existsSync(path.join(repo.uploads, 'seed.pdf')), false);
 });
 
 test('missing contract examples fail the full gate and allow a focused run', async (t) => {

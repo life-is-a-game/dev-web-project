@@ -20,11 +20,13 @@ The workflow is [`.github/workflows/ci.yml`](.github/workflows/ci.yml), introduc
 | Reject banned files, literal credential patterns, cross-origin server configuration and interpolated SQL | Git + Node · `node checks/pa5/policy.mjs --tree HEAD` | Local command and CI. The enabled hook uses `--index` and also checks for commits mixing server tests and implementation. | `1898135` | [Local proof](checks/pa5/gate-fail-demo.txt) rejects the staged contents even after the working-tree file is removed. |
 | Find banned paths and likely credentials in reachable Git history | Git + Node · `node checks/pa5/policy.mjs --history` | Local command and full-history CI checkout | `1898135` | [Local proof](checks/pa5/gate-fail-demo.txt) shows the historical check stays red after removing the offending fixture from the tip. |
 | Build the production client | Vite · `npm --prefix client run build` | Local command and CI, before the server tests | `35f9cad`, moved to `client/` in `ac0a2c9` | [Integration proof](checks/pa5/integration-red.txt). |
-| Check client validation and scheduling | Node test runner · `npm --prefix client test` | Local command and CI | `0829208` | [Integration proof](checks/pa5/integration-red.txt). |
+| Check PA#3 mock validation and scheduling | Node test runner · `npm --prefix client test` | Local command and CI | `0829208` | [Integration proof](checks/pa5/integration-red.txt). |
 | Check server contract and business rules through HTTP | Node test runner · `npm --prefix server test` | Local command and CI | `c9260e3` establishes the server and test entry point. | `15f4a89` added the red occupied-port case. [Integration proof](checks/pa5/integration-red.txt) also exercises the final command. |
 | Seed twice and verify the built UI and the seeded API start together within 30 seconds | Node + HTTP · `node checks/pa5/startup.mjs` | Local command and CI | `a92e38a`, Windows failure handling in `a6303a7` | [Integration proof](checks/pa5/integration-red.txt). |
-| Check each API contract file against a fresh seed | Course contract checker · `node checks/pa4/contract-each.mjs` | Local command and CI | `4ece4cc` | [Integration proof](checks/pa5/integration-red.txt). |
+| Check each API contract file against a fresh seed and require an example for every endpoint | Course contract checker · `node checks/pa4/contract-each.mjs` | Local command and CI | `4ece4cc` | [Integration proof](checks/pa5/integration-red.txt) and [gate regression tests](checks/pa5/gates.test.mjs). |
 | Exercise the examples in BACKEND.md from freshly seeded states | Course contract checker + Node · `node checks/pa4/backend-checks.mjs` | Local command and CI | `2fbb4c3` | [Integration proof](checks/pa5/integration-red.txt). |
+
+Run `node --test checks/pa5/gates.test.mjs` to verify the test environment guard and contract coverage checks using synthetic fixtures.
 
 The hook can be reproduced with `node checks/pa5/prove-local-gates.mjs` after installing the root dependencies. Its files and commits are created in disposable fixtures.
 
@@ -36,30 +38,31 @@ The final build uses ESLint 10.16.0 (commit 61026b4). The local proof was rerun 
 
 ## 3. How to run them
 
-The revised submission ZIP names its checkout `final`. For a clean copy from GitHub, use the revision tag `pa5-final-v2`. Use an up-to-date Node 22 release (22.13 or later) and a fresh PostgreSQL 17 database. The seed resets its target schema.
+Use an up-to-date Node 22 release (22.13 or later) and a disposable PostgreSQL 17 database. The revised submission ZIP uses the `final` tag. To replay that archived run, check out the GitHub tag `pa5-final-v2` and follow the instructions at that tag.
 
 ```sh
 git clone https://github.com/life-is-a-game/dev-web-project.git
 cd dev-web-project
-git checkout pa5-final-v2
 npm ci --ignore-scripts
 npm ci --prefix client --ignore-scripts
 npm ci --prefix server --ignore-scripts
 ```
 
-For a disposable database, run the following and wait for `docker exec clubflow-pa5-db pg_isready -U postgres -d clubflow_pa5` to report that it is ready. An existing PostgreSQL 17 installation with a dedicated empty database also works.
+Start a local PostgreSQL test database and wait for `docker exec clubflow-pa5-db pg_isready -U postgres -d clubflow_test` to report that it is ready. On an existing PostgreSQL 17 installation, create a dedicated database named `clubflow_test` or `clubflow_test_<name>`.
 
 ```sh
-docker run --rm -d --name clubflow-pa5-db -e POSTGRES_DB=clubflow_pa5 -e POSTGRES_HOST_AUTH_METHOD=trust -p 127.0.0.1:55475:5432 postgres:17
+docker run --rm -d --name clubflow-pa5-db -e POSTGRES_DB=clubflow_test -e POSTGRES_HOST_AUTH_METHOD=trust -p 127.0.0.1:55475:5432 postgres:17
+export CLUBFLOW_TEST_DATABASE_URL=postgres://postgres@127.0.0.1:55475/clubflow_test
 ```
 
-Copy [`server/.env.example`](server/.env.example) to `server/.env`. Set `DATABASE_URL` to `postgres://postgres@127.0.0.1:55475/clubflow_pa5` for the container above. Generate a fresh local `JWT_SECRET` with `node -p "require('node:crypto').randomBytes(48).toString('hex')"`. Keep `PORT=3001`, `UPLOAD_DIR=uploads` and `APP_NOW=2026-11-18T09:00` for the seeded demo.
+In PowerShell, set `$env:CLUBFLOW_TEST_DATABASE_URL = 'postgres://postgres@127.0.0.1:55475/clubflow_test'`. Each gate that seeds the database creates and removes its own temporary upload directory and generates a signing key. The test account needs permission to reset the schema in the dedicated test database.
 
 ```sh
 npm run format:check
 npm run lint
 node checks/pa5/policy.mjs --tree HEAD
 node checks/pa5/policy.mjs --history
+node --test checks/pa5/gates.test.mjs
 npm --prefix client run build
 npm --prefix client test
 npm --prefix server test
@@ -68,9 +71,9 @@ CLUBFLOW_CHECK_REPORT_DIR=tmp/pa5-reports node checks/pa4/contract-each.mjs
 CLUBFLOW_CHECK_REPORT_DIR=tmp/pa5-reports node checks/pa4/backend-checks.mjs
 ```
 
-On PowerShell, set `$env:CLUBFLOW_CHECK_REPORT_DIR = 'tmp/pa5-reports'` once and run the two Node commands without the environment prefix. The contract and BACKEND checkers also use local ports 3101 and 3102. `node checks/gates.mjs` runs the same ten commands in order and sets the ignored reports directory by default. Enable the automatic hook in a writable checkout with `git config core.hooksPath .githooks`.
+On PowerShell, set `$env:CLUBFLOW_CHECK_REPORT_DIR = 'tmp/pa5-reports'` once and run the two Node commands without the environment prefix. The contract and BACKEND checkers also use local ports 3101 and 3102. `node checks/gates.mjs` runs all commands above and sets the ignored reports directory by default. Enable the automatic hook in a writable checkout with `git config core.hooksPath .githooks`.
 
-Run `npm --prefix server run seed`, then `npm --prefix server start` and open `http://localhost:3001` for the PA#6 demo. [GitHub Actions](https://github.com/life-is-a-game/dev-web-project/actions)
+For the PA#6 demo, copy [`server/.env.example`](server/.env.example) to `server/.env`, configure a separate demo database and generate a fresh `JWT_SECRET`. Run `npm --prefix server run seed`, then `npm --prefix server start` and open `http://localhost:3001`. [GitHub Actions](https://github.com/life-is-a-game/dev-web-project/actions)
 
 ## 4. Rules file timeline
 

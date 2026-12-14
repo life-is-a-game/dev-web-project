@@ -23,6 +23,7 @@ Use the setup in [HARNESS.md](HARNESS.md#3-how-to-run-them). Run the same comman
 
 - `npm run format:check` and `npm run lint`
 - `node checks/pa5/policy.mjs --tree HEAD` and `node checks/pa5/policy.mjs --history`
+- `node --test checks/pa5/gates.test.mjs`
 - `npm --prefix client run build`, `npm --prefix client test`, and `npm --prefix server test`
 - `node checks/pa5/startup.mjs`, `node checks/pa4/contract-each.mjs`, and `node checks/pa4/backend-checks.mjs`
 

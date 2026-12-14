@@ -13,6 +13,7 @@ const commands = [
   ['npm', 'run', 'lint'],
   ['node', 'checks/pa5/policy.mjs', '--tree', 'HEAD'],
   ['node', 'checks/pa5/policy.mjs', '--history'],
+  ['node', '--test', 'checks/pa5/gates.test.mjs'],
   ['npm', '--prefix', 'client', 'run', 'build'],
   ['npm', '--prefix', 'client', 'test'],
   ['npm', '--prefix', 'server', 'test'],

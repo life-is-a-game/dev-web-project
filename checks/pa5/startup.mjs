@@ -1,12 +1,15 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
+import { testEnvironment } from './test-env.mjs';
 
 const cwd = fileURLToPath(new URL('../../server/', import.meta.url));
+const env = testEnvironment();
 
 for (const attempt of [1, 2]) {
   const seed = spawnSync(process.execPath, ['src/db/seed.js'], {
     cwd,
+    env,
     stdio: 'inherit',
     timeout: 30_000,
   });
@@ -18,7 +21,7 @@ const started = performance.now();
 const deadline = AbortSignal.timeout(30_000);
 const child = spawn(process.execPath, ['src/index.js'], {
   cwd,
-  env: { ...process.env, PORT: '0' },
+  env: { ...env, PORT: '0' },
   stdio: ['ignore', 'pipe', 'inherit'],
 });
 const closed = new Promise((resolve) => child.once('close', resolve));

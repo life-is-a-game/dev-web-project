@@ -3,12 +3,13 @@
 //
 //   node checks/pa4/contract-each.mjs [--port 3101] [--only 04-applications.md]
 //
-// Same as `npm run seed` and `npm start`, without npm in between. The server reads server/.env (or the environment) for DATABASE_URL and JWT_SECRET.
+// Seed and start use CLUBFLOW_TEST_DATABASE_URL and a disposable upload directory.
 // Writes contract-each.txt and contract-each.json to CLUBFLOW_CHECK_REPORT_DIR or checks/pa4/.
 import { spawn, spawnSync } from 'node:child_process';
 import { mkdirSync, readdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { testEnvironment } from '../pa5/test-env.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const server = path.join(root, 'server');
@@ -17,9 +18,10 @@ const reportDir = path.resolve(root, process.env.CLUBFLOW_CHECK_REPORT_DIR || he
 const arg = (name, fallback) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : fallback);
 const port = arg('--port', '3101');
 const base = 'http://localhost:' + port;
-const files = arg('--only', null) ? [arg('--only')] :
+const only = arg('--only', null);
+const files = only ? [only] :
   readdirSync(path.join(root, 'docs', 'api')).filter((name) => name.endsWith('.md') && name !== 'README.md').sort();
-const env = { ...process.env, PORT: port };
+const env = { ...testEnvironment(), PORT: port };
 mkdirSync(reportDir, { recursive: true });
 
 async function waitForServer(child) {
@@ -58,11 +60,13 @@ for (const file of files) {
   }
 }
 const uncovered = summary.endpoints.filter((endpoint) => !summary.covered.has(endpoint));
+const coverageFailed = !only && (!summary.endpoints.length || uncovered.length > 0);
 const tail = 'Endpoints covered: ' + (summary.endpoints.length - uncovered.length) + '/' + summary.endpoints.length +
-  (uncovered.length ? ' (missing: ' + uncovered.join(', ') + ')' : '') + '\nFAIL lines: ' + summary.fails + '\n';
+  (uncovered.length ? ' (missing: ' + uncovered.join(', ') + ')' : '') + '\nFAIL lines: ' + summary.fails + '\n' +
+  (coverageFailed ? 'FAIL contract coverage: every endpoint in docs/api/README.md needs an example.\n' : '');
 console.log(tail);
-if (!arg('--only', null)) {
+if (!only) {
   writeFileSync(path.join(reportDir, 'contract-each.txt'), log + tail);
   writeFileSync(path.join(reportDir, 'contract-each.json'), JSON.stringify({ ...summary, covered: [...summary.covered], uncovered }, null, 1) + '\n');
 }
-process.exit(summary.fails ? 1 : 0);
+process.exitCode = summary.fails || coverageFailed ? 1 : 0;
