@@ -354,6 +354,12 @@ Asked for: Fix the review findings on test data and missing API examples and rem
 Changed: Required a dedicated local PostgreSQL test URL and temporary uploads for seed-based gates. Made the full contract gate fail on missing examples and kept focused checks available. Removed seven unused client exports.
 Verified: Both regression tests failed on the original gate behavior and passed after the fixes using synthetic fixtures.
 
+### 2026-12-14 — Schedule draft revision check
+Tool: Codex, GitHub Actions and Node's HTTP integration tests.
+Asked for: Prevent a stale Executive tab from overwriting a saved schedule and add a regression test.
+Changed: Added an ETag to saved schedule snapshots. Check the revision inside the transaction before changing a draft. Keep the saved revision while previewing edits and give a stale tab a reload action.
+Verified: Before the fix, Actions run 49292877967 failed the two-tab test because a stale save returned 200 instead of 412.
+
 ## PA#6
 
 ### 2026-12-27 — P1 · Team review of the busy-port fix (T9)

@@ -2,19 +2,19 @@ import { createContext, useContext, useEffect, useId, useRef, useState } from 'r
 import { useSession, applicationPath } from './api';
 import { Link } from 'react-router-dom';
 
-export function Remote({ paths, children, fallbackTitle }) {
+export function Remote({ paths, children, fallbackTitle, etagPath }) {
   const { request } = useSession();
   const key = paths.join(' ');
   const [version, setVersion] = useState(0);
   const [state, setState] = useState(null);
   useEffect(() => {
     const controller = new AbortController();
-    Promise.all(key.split(' ').map((path) => request(path, { signal: controller.signal }))).then(
+    Promise.all(key.split(' ').map((path) => request(path, { signal: controller.signal, includeETag: path === etagPath }))).then(
       (values) => { if (!controller.signal.aborted) setState({ key, version, values }); },
       (error) => { if (!controller.signal.aborted) setState({ key, version, error }); },
     );
     return () => controller.abort();
-  }, [key, request, version]);
+  }, [key, request, version, etagPath]);
   if (state?.key !== key || state.version !== version) return <>
     {fallbackTitle && <Page title={fallbackTitle} />}<p className="state" role="status">Loading…</p>
   </>;
