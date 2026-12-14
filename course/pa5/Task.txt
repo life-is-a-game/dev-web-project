@@ -1,0 +1,9 @@
+Project milestone, teams of up to 3 (your PA#1 team), 5% of the course, 100 points. The rubric is attached — read it before you start; for PA#5 it is the brief.
+
+Since PA#2 your team has built ClubFlow with an assistant inside a harness: a rules file the assistant reads, gates that run without you, and an AI-LOG.md. PA#5 is the dossier on that harness, in HARNESS.md: what it holds, what it caught, and what you changed after it caught something. Most of what the rubric scores is the git history of your rules file, your gate configuration and AI-LOG.md, made during the semester.
+
+The zip you hand in here is also your final build: the commit tagged final is the one your team runs in the PA#6 oral on Tuesday, December 8.
+
+Use your assistant for the dossier too. What we mark is what the repository shows: whether the gates run, whether they can fail, and whether what you say about them can be found in the commits.
+
+Hand in by Monday, December 7, 2026, 22:00: ONE zip per team, submitted by one member from their <StudentID>@student.hcmus.edu.vn account, of the repository folder including its hidden .git folder, without node_modules/ or .env (ship .env.example), with the submitted commit tagged final, named <StudentID1>-<StudentID2>-<StudentID3>_<self-assessed total>.zip with IDs in ascending order (e.g. 24127001-24127042-24127117_75.zip), containing HARNESS.md, AI-LOG.md, checks/gates-final.txt, checks/ci-runs.png and SELF_ASSESSMENT_REPORT.md for PA#5. Late: under 2 hours −20%, 2–24 hours −50%, after 24 hours not accepted. A late PA#5 is also a late final build.

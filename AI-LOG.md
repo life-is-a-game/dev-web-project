@@ -296,3 +296,60 @@ Asked for: Zip the repository, then check the whole submission against PA#4 and 
 Kept: Zip of the folder with `.git` and `client/dist/`, without `node_modules/`, `server/.env`, uploads, `tmp/` and `submission/`.
 Changed: Requests sent from the unzipped copy found two 500 answers: a multipart body cut short, and a null character in a text field or an id (PostgreSQL rejects 0x00). Both fixed test first: red `c398583`, fix `87209fb`; red `634d29e`, fix `22cb1d0`. 617 odd requests to every endpoint then gave no 500. `checks/pa4/test-history.mjs` added: every id red at the first commit holding a test for the id; the four first-version failures match the T5, T6 and T10 entries. Conditional `skip` in `frontend.test.js` replaced by an assertion, since the rubric allows no skip (`d40a05f`).
 Rejected: The first zip, built before the two fixes; zip rebuilt. Checked: `git diff -- server/test docs/api` shows only the two new tests and the stricter front-end test; `npm test` 54/54; 13 BACKEND.md checks and 6 contract files with 0 FAIL; history scan clean.
+
+## PA#5
+
+### 2026-12-07 — P0 · Rubric and work orders
+Tool: Codex.
+Asked for: Complete PA#5 against the attached rubric, commit by work item, follow the report templates, and create the submission ZIP in the ignored tmp folder.
+Kept: The PA#4 server, client, API contract, test suite, and earlier AI log entries.
+Changed: Archived the rubric and task in 939ddd8 and committed the work orders in 2b7a91a before implementing gates.
+Rejected: Treating a new PA#5 Actions run as earlier CI evidence. Git history has no pre-PA#5 Actions workflow.
+
+### 2026-12-07 — B1-H · Formatter, lint and staged policy
+Tool: Codex.
+Asked for: Implement the PA#5 local gates in the plan and prove that each can reject a bad change.
+Kept: The existing app, test assertions, API contract and seed.
+Changed: Added the formatter and linter in fb67de2, the staged and repository policy in 1898135, and temporary red and green fixtures in 0672a59.
+Rejected: Checking the working-tree copy in the hook, which would miss a forbidden file that was staged and then deleted locally. The fixture proves the staged file is still rejected.
+
+### 2026-12-07 — B1-K · GitHub Actions
+Tool: Codex and GitHub Actions.
+Asked for: Run the same checks on pushes and pull requests and collect red and green CI evidence.
+Kept: The same client and server tests, using Node 22 and an isolated PostgreSQL 17 service in CI.
+Changed: Added a92e38a. The first lab server run exposed a missing UPLOAD_DIR in the shell setup. The workflow now supplies a temporary upload directory and generates its own signing key. The integration job passed in both demonstration runs.
+Rejected: Weakening an application guard to make CI fail. The demo branch used an unused synthetic source file. GitHub runs 47795490717 and 47795940337 show the failure and recovery.
+
+### 2026-12-07 — B2 · Dossier and attribution
+Tool: Codex and Git.
+Asked for: Document the harness, incidents and human approvals, and score the result against the rubric.
+Kept: The earlier AI log entries byte for byte and the original PA#4 report under archive/pa4.
+Changed: Mapped the source commit IDs in 42bf521 and cited the IDs reachable in this copy. Documented separate planned workstreams and the actual PA#5 workspace.
+Rejected: Claiming that both team members ran separate rehearsals. The final submission and oral demonstration remain team actions.
+
+### 2026-12-07 — B3 · Startup failure handling
+Tool: Codex and the Node test runner.
+Asked for: Demonstrate that the integration gates fail on bad input before packaging the final build.
+Kept: The existing server tests and the correct missing-build diagnostic.
+Changed: The negative startup run on Windows Node 24 exposed a native libuv assertion after an HTTP 404. Commit a6303a7 consumes both responses and returns a controlled exit 1. Restoring the build returns 200 at both routes.
+Rejected: Treating a native crash as the intended failure. The reruns and gate statuses are recorded in checks/pa5/integration-red.txt.
+
+### 2026-12-07 — B3 · Clean copy and supported lint version
+Tool: Codex, npm and the local PostgreSQL installation.
+Asked for: Run the documented gates from a fresh copy before tagging the final build.
+Kept: All ten gate commands and the full output from the clean run. The existing client tests passed 7/7, server tests passed 54/54, and the contract and BACKEND checks reported zero failures.
+Changed: The clean install reported that ESLint 9 was unsupported. Updated to ESLint 10.16.0 in 61026b4 and reran the negative local proof.
+Rejected: Dropping the lint rules to clear the upgrade. The same undefined-name fixture still returns exit 1.
+
+### 2026-12-07 — PA5 revision · CI and milestone history
+Tool: Codex, GitHub Actions, and Git.
+Asked for: Rerun PA4, strengthen the PA5 gates and history evidence, then package the revised PA5 submission.
+Kept: The existing tests, deployment checks, source files and earlier entries in this log.
+Changed: GitHub Actions run 47822771373 passed both archived PA4 jobs. The combined screenshot includes the PA4 replay and PA5 gates. Compared the old ZIP heads to the copied Git trees and recorded the matching commit IDs.
+Rejected: Counting the archival replays as contemporaneous PA4 runs or splitting old commits for credit. This revision records new work at the time it was performed.
+
+### 2026-12-14 — PR #1 · Isolated test data and contract coverage
+Tool: Codex, Node's test runner and Git.
+Asked for: Fix the review findings on test data and missing API examples and remove unused client helpers.
+Changed: Required a dedicated local PostgreSQL test URL and temporary uploads for seed-based gates. Made the full contract gate fail on missing examples and kept focused checks available. Removed seven unused client exports.
+Verified: Both regression tests failed on the original gate behavior and passed after the fixes using synthetic fixtures.

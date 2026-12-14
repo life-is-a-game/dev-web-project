@@ -1,0 +1,2 @@
+#!/bin/sh
+exec node checks/pa5/policy.mjs --index
