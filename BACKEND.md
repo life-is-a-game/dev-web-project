@@ -332,6 +332,7 @@ Generate a draft for 09:00–09:40 with 20-minute slots. Only the three shortlis
 ```http
 POST /api/schedule/generate
 Authorization: Bearer {{token:exec}}
+If-Match: {{schedule-etag}}
 Content-Type: application/json
 
 {"date": "2026-11-24", "start": "09:00", "end": "09:40", "duration": 20}
@@ -427,6 +428,7 @@ Content-Type: application/json
 ```http
 POST /api/schedule/generate
 Authorization: Bearer {{token:exec}}
+If-Match: {{schedule-etag}}
 Content-Type: application/json
 
 {"date": "2026-11-24", "start": "09:00", "end": "10:20", "duration": 20}
@@ -527,6 +529,7 @@ Content-Type: application/json
 ```http
 POST /api/schedule/generate
 Authorization: Bearer {{token:exec}}
+If-Match: {{schedule-etag}}
 Content-Type: application/json
 
 {"date": "2026-11-24", "start": "09:00", "end": "10:20", "duration": 20}
@@ -544,6 +547,7 @@ Applications are still open: refused, naming A09, which is not reviewed yet.
 ```http
 POST /api/schedule/confirm
 Authorization: Bearer {{token:exec}}
+If-Match: {{schedule-etag}}
 ```
 
 ```http
@@ -570,6 +574,7 @@ Content-Type: application/json
 ```http
 POST /api/schedule/confirm
 Authorization: Bearer {{token:exec}}
+If-Match: {{schedule-etag}}
 ```
 
 ```http
@@ -599,6 +604,7 @@ Content-Type: application/json
 ```http
 POST /api/schedule/save
 Authorization: Bearer {{token:exec}}
+If-Match: {{schedule-etag}}
 Content-Type: application/json
 
 {"rows": [{"applicationId": "A01", "start": "09:00", "interviewerId": "u-content", "roomId": "r1"}, {"applicationId": "A02", "start": "09:00", "interviewerId": "u-comms", "roomId": "r2"}]}
@@ -614,6 +620,7 @@ Content-Type: application/json
 ```http
 POST /api/schedule/confirm
 Authorization: Bearer {{token:exec}}
+If-Match: {{schedule-etag}}
 ```
 
 ```http
@@ -628,6 +635,7 @@ Resolve it and confirm.
 ```http
 POST /api/schedule/save
 Authorization: Bearer {{token:exec}}
+If-Match: {{schedule-etag}}
 Content-Type: application/json
 
 {"rows": [{"applicationId": "A01", "start": "09:00", "interviewerId": "u-content", "roomId": "r1"}, {"applicationId": "A02", "start": "09:20", "interviewerId": "u-comms", "roomId": "r2"}]}
@@ -643,6 +651,7 @@ Content-Type: application/json
 ```http
 POST /api/schedule/confirm
 Authorization: Bearer {{token:exec}}
+If-Match: {{schedule-etag}}
 ```
 
 ```http
@@ -687,6 +696,7 @@ Content-Type: application/json
 ```http
 POST /api/schedule/save
 Authorization: Bearer {{token:exec}}
+If-Match: {{schedule-etag}}
 Content-Type: application/json
 
 {"rows": [{"applicationId": "A01", "start": "10:00", "interviewerId": "u-content", "roomId": "r1"}, {"applicationId": "A02", "start": "09:20", "interviewerId": "u-comms", "roomId": "r2"}]}
@@ -702,6 +712,7 @@ Content-Type: application/json
 ```http
 POST /api/schedule/generate
 Authorization: Bearer {{token:exec}}
+If-Match: {{schedule-etag}}
 Content-Type: application/json
 
 {"date": "2026-11-25", "start": "09:00", "end": "10:20", "duration": 30}
@@ -766,6 +777,7 @@ Content-Type: application/json
 ```http
 POST /api/schedule/generate
 Authorization: Bearer {{token:exec}}
+If-Match: {{schedule-etag}}
 Content-Type: application/json
 
 {"date": "2026-11-24", "start": "09:00", "end": "10:20", "duration": 20}
@@ -793,6 +805,7 @@ Content-Type: application/json
 ```http
 POST /api/schedule/confirm
 Authorization: Bearer {{token:exec}}
+If-Match: {{schedule-etag}}
 ```
 
 ```http
@@ -1328,6 +1341,7 @@ Content-Type: application/json
 ```http
 POST /api/schedule/generate
 Authorization: Bearer {{token:exec}}
+If-Match: {{schedule-etag}}
 Content-Type: application/json
 
 {"date": "2026-11-24", "start": "09:00", "end": "10:20", "duration": 20}
@@ -1355,6 +1369,7 @@ Content-Type: application/json
 ```http
 POST /api/schedule/confirm
 Authorization: Bearer {{token:exec}}
+If-Match: {{schedule-etag}}
 ```
 
 ```http

@@ -21,14 +21,18 @@
 | 403 | `forbidden`: the role, or the owner, is not allowed |
 | 404 | `not_found`: no such record or path |
 | 409 | The state does not allow it; each file lists its codes |
+| 412 | `schedule_changed`: the draft tag no longer matches the saved schedule |
 | 413 | `too_large`: a JSON body over 1 MiB (a CV over 5 MiB is a 400 on `fields.cv`) |
+| 428 | `schedule_revision_required`: an edit needs the draft tag returned by the API |
 | 500 | `server_error` or, in the mock's error mode, `mock_error`; any endpoint |
 
-A token is checked first (401), then the role (403), the record (404), its owner or assignment (403), and last the state and the fields (409 or 400).
+A token is checked first (401), then the role (403), the record (404), its owner or assignment (403), and then the state, draft revision and fields.
 
 ## Running the examples
 
 Each file of this folder runs on its own against a freshly seeded server (`npm run seed`, then `npm start` in `server/`). Where a file needs a state the seed does not have, its first examples create it through the API, and its `## Changes` says so. The seed and the server's clock follow `server/.env.example` (`APP_NOW=2026-11-18T09:00`).
+
+For schedule examples, the contract checker replaces `{{schedule-etag}}` with the `ETag` from `GET /api/schedule` using the same account. When sending a request by hand, copy the tag from the schedule you read.
 
 ## Endpoints
 

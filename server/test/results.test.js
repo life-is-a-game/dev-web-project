@@ -6,7 +6,7 @@ let api;
 before(async () => { api = await startApi(); });
 after(async () => { await api.stop(); });
 
-const exec = (method, path, body) => api.call(method, path, { as: 'exec', body });
+const exec = (method, path, body, headers) => api.call(method, path, { as: 'exec', body, headers });
 const assess = (as, id, body) => api.call('POST', '/api/applications/' + id + '/assessment', { as, body });
 const note = 'Strong feature-writing sample; ask about weekly availability.';
 const day = { date: '2026-11-24', start: '09:00', end: '10:20', duration: 20 };
@@ -28,7 +28,8 @@ test('R8 before confirmation and before completion, nothing can be assessed, dec
   const notYet = await exec('POST', '/api/schedule/complete');
   assert.equal(notYet.status, 409);
   assert.equal(notYet.json.error.code, 'completion_unavailable');
-  assert.equal((await exec('POST', '/api/schedule/confirm')).status, 200);
+  const draft = await exec('GET', '/api/schedule');
+  assert.equal((await exec('POST', '/api/schedule/confirm', undefined, { 'If-Match': draft.headers.get('etag') })).status, 200);
   const beforeComplete = await assess('int-content', 'A01', { rating: 4, feedback: 'Clear writing ideas.' });
   assert.equal(beforeComplete.status, 409);
   assert.equal(beforeComplete.json.error.code, 'assessment_unavailable');
