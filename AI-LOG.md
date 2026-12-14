@@ -348,6 +348,12 @@ Kept: The existing tests, deployment checks, source files and earlier entries in
 Changed: GitHub Actions run 47822771373 passed both archived PA4 jobs. The combined screenshot includes the PA4 replay and PA5 gates. Compared the old ZIP heads to the copied Git trees and recorded the matching commit IDs.
 Rejected: Counting the archival replays as contemporaneous PA4 runs or splitting old commits for credit. This revision records new work at the time it was performed.
 
+### 2026-12-14 — PR #1 · Isolated test data and contract coverage
+Tool: Codex, Node's test runner and Git.
+Asked for: Fix the review findings on test data and missing API examples and remove unused client helpers.
+Changed: Required a dedicated local PostgreSQL test URL and temporary uploads for seed-based gates. Made the full contract gate fail on missing examples and kept focused checks available. Removed seven unused client exports.
+Verified: Both regression tests failed on the original gate behavior and passed after the fixes using synthetic fixtures.
+
 ## PA#6
 
 ### 2026-12-27 — P1 · Team review of the busy-port fix (T9)
