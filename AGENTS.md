@@ -17,6 +17,13 @@ ClubFlow runs a single recruitment campaign. Read [brief.md](brief.md) for the c
 - Skip or weaken tests, lint, the contract or the seed to pass a gate. Use a separate, dated contract change when behavior must change. Add the failing rule test first, commit it, then implement, and review `git diff -- server/test docs/api`.
 - Do not run installs with lifecycle scripts enabled, rewrite history, or invent authorship, prompts, check results or incident dates. Obtain the team's approval for irreversible actions on shared systems.
 
+## PA#6 demo and checks
+
+- Use the real API on port 3001. It serves the built React client. Vite development normally uses 5173 and proxies /api to 3001. Keep the PA#3 mock off the demo port.
+- Use one independent browser profile per account. Windows in the same profile share localStorage. Reload each role after all accounts sign in and verify the correct home before continuing.
+- Run the gates with CLUBFLOW_TEST_DATABASE_URL pointing at a disposable localhost database named clubflow_test or clubflow_test_<suffix>. Keep the demo database and uploads separate. Never seed a pre-existing database during a rehearsal unless the team explicitly set it aside for that purpose.
+- For a demo launcher, refuse to reuse an occupied port and create fresh, isolated data. Leave the application, tests, contract and seed unchanged. Verify that the two demo applications are created through the UI, survive reload and receive their own results.
+
 ## Checks
 
 Use the setup in [HARNESS.md](HARNESS.md#3-how-to-run-them). Run the same commands from the root as Actions:
