@@ -359,3 +359,14 @@ Tool: Codex, GitHub Actions and Node's HTTP integration tests.
 Asked for: Prevent a stale Executive tab from overwriting a saved schedule and add a regression test.
 Changed: Added an ETag to saved schedule snapshots. Check the revision inside the transaction before changing a draft. Keep the saved revision while previewing edits and give a stale tab a reload action.
 Verified: Before the fix, Actions run 49292877967 failed the two-tab test because a stale save returned 200 instead of 412.
+
+## PA#6
+
+### 2026-12-19 — Rehearsal and role isolation
+
+Tool: Codex, Git, Node, Chrome via Playwright, PostgreSQL and FFmpeg.
+Asked for: Prioritize GitHub main, sync the local checkout, prepare feasible P0 and P1 items, and identify work requiring the team.
+Kept: The product, seed, tests and API contract from 06c95ba. The work order and profile rule are in be95e1f.
+Changed: After a shared-profile login switch caused Access denied on Executive reload, 6f8c73f starts the demo with independent Chrome profiles and a new local database. A temporary password file replaced an unsupported initdb stdin argument. Ignoring the child process streams fixed a blocked pg_ctl call on Windows.
+Rejected: Reusing the existing Student A applications for the two live submissions. Student B created A10 and A11 through the real UI, triggered a conflict, then saw Pass and Fail after resolution and publication. The automated browser check and recording are assistant work. The team retains the final review, oral presentation and submission.
+Checked: The launcher startup check passed and a second process refused busy port 3001. Separate Chrome contexts retained all four roles on reload. See checks/pa6/browser.txt and checks/pa6/README.md. The video used the application at be95e1f, with the same client and server as 06c95ba.

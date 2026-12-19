@@ -14,7 +14,7 @@ results.
 | PA#4 | Express server that takes the mock's place on port 3001 | History through `40cbf15`, [backend guide](BACKEND.md) |
 | PA#5 | Automated gates and the AI dossier | Tag `final` inside the revised ZIP. GitHub tag `pa5-final-v2`. [HARNESS.md](HARNESS.md) |
 
-Check out `final` inside the revised ZIP or `pa5-final-v2` from GitHub for the PA#6 demo. [PA#5 setup and gate commands](HARNESS.md#3-how-to-run-them)
+For PA#6, use the [demo setup and workflow evidence](checks/pa6/README.md) at the commit selected by the team. [Gate commands](HARNESS.md#3-how-to-run-them)
 
 ## Repository layout
 

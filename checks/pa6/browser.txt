@@ -1,0 +1,64 @@
+Automated Chrome screen recording and reload checks, 19 December 2026.
+The CSV lines show the filename and the Playwright download failure value (null means success).
+
+Chrome main-flow run be95e1f860787711c86e165e3a556f728aab2f7f 2026-12-19T09:33:13.531Z
+F3 F4 OK
+F1 F2 F5 http://127.0.0.1:57296/#/applicant/applications/A10
+F5 http://127.0.0.1:57296/#/applicant/applications/A11
+clubflow-applications.csv null
+F7 OK
+A10 · Student B
+Content	09:00–09:20	Mai An	Room 201	Proposed	Edit
+A11 · Student B
+Design	09:20–09:40	Lan Chi	Room 201	Proposed	Edit
+F8/9 block A10 · Student B
+Content	09:00–09:20	Mai An	Room 201	Conflict
+
+Overlaps A11 (same applicant).
+
+	Resolve
+A11 · Student B
+Design	09:00–09:20	Lan Chi	Room 202	Conflict
+
+Overlaps A10 (same applicant).
+
+	Resolve
+clubflow-schedule.csv null
+F6 A09 · Communications	Rejected	No interview	Ended at CV screening
+A10 · Content	Shortlisted	2026-11-19 · 09:00–09:20 · Room 201
+Mai An	Not published yet
+A11 · Design	Shortlisted	2026-11-19 · 09:20–09:40 · Room 202
+Lan Chi	Not published yet
+F10 int-content A10
+F10 int-comms A11
+F11 Skip to content
+CF
+ClubFlow
+Applicant home
+Sign out
+
+Applicant
+
+Public campaign
+My applications
+Notifications
+
+Applicant
+
+Notifications
+Content: Pass · A10
+Design: Fail · A11
+A09 · Communications	Rejected	No interview	Ended at CV screening
+A10 · Content	Shortlisted	2026-11-19 · 09:00–09:20 · Room 201
+Mai An	Pass
+A11 · Design	Shortlisted	2026-11-19 · 09:20–09:40 · Room 202
+Lan Chi	Fail
+Video walk completed
+Frames 827
+
+Separate login isolation check, product sources identical to the recorded build.
+Control: sharing a profile caused Access denied on Executive reload after a switch to Student B.
+Independent Chrome context: exec kept /#/executive after all four sign-ins and reload.
+Independent Chrome context: studentB kept /#/applicant after all four sign-ins and reload.
+Independent Chrome context: int-content kept /#/interviewer after all four sign-ins and reload.
+Independent Chrome context: int-comms kept /#/interviewer after all four sign-ins and reload.
