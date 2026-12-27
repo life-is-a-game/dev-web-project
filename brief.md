@@ -16,3 +16,14 @@ Read [the PA#5 rubric](course/pa5/rubric.pdf), [submission task](course/pa5/Task
 | B3-H | Trần Minh Hiển | Extract the ZIP separately and verify the tag, required files, name, and startup checks. |
 
 Keep earlier AI log entries intact. Use actual commit times, preserve previous milestones, and distinguish planned owners from who carried out each step. A gate must fail on a bad input. Use a disposable fixture or a demonstration branch and preserve the passing tests, API contract and seed. Use synthetic data and a disposable database for every automated run.
+
+# PA#6 work orders
+
+## P1 · Team review of the busy-port fix (T9)
+
+**Team decision, 27 December 2026.** Claude Code pointed out two weak places in its own T9 code (`7f54105`, `00a6392`). Both members read them and rejected both.
+
+- **Goal:** (1) the busy-port test fails by itself within 10 seconds and always stops the server it started; (2) the advice "stop the other process" appears only when the port is in use.
+- **May change:** `server/test/startup.test.js` in the test commits, then `server/src/index.js` alone in the fix commit.
+- **Must not change:** the assertions of the busy-port test, any other test, `docs/api/`, the seed.
+- **Done:** the test for (2) is red before the fix and green after it; a server that starts despite the busy port turns the test red instead of hanging it; `npm test` has no failure.
