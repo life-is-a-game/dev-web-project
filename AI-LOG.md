@@ -370,3 +370,10 @@ Kept: The product, seed, tests and API contract from 06c95ba. The work order and
 Changed: After a shared-profile login switch caused Access denied on Executive reload, 6f8c73f starts the demo with independent Chrome profiles and a new local database. A temporary password file replaced an unsupported initdb stdin argument. Ignoring the child process streams fixed a blocked pg_ctl call on Windows.
 Rejected: Reusing the existing Student A applications for the two live submissions. Student B created A10 and A11 through the real UI, triggered a conflict, then saw Pass and Fail after resolution and publication. The automated browser check and recording are assistant work. The team retains the final review, oral presentation and submission.
 Checked: The launcher startup check passed and a second process refused busy port 3001. Separate Chrome contexts retained all four roles on reload. See checks/pa6/browser.txt and checks/pa6/README.md. The video used the application at be95e1f, with the same client and server as 06c95ba.
+
+### 2026-12-27 — P1 · Team review of the busy-port fix (T9)
+Tool: Claude Code.
+Asked for: A team review of `7f54105` and `00a6392` (brief.md, P1, `a5a9c0b`). Claude Code pointed out the two weak places; both members (Trần Minh Hiển, Võ Nguyên Khoa) decided; Claude Code wrote the changes.
+Kept: Assertions of the busy-port test; the message for a port in use; `process.exit(1)`.
+Changed: Busy-port test gives up after 10 s and always stops its server (`fa6df93`). "Stop the other process" is advised only when the port is in use: red `f26ee03`, fix `cacbd2a`.
+Rejected: By the team, from T9: a test that waited for the server without a limit and hung when the server started anyway; the same advice for every listen error. Checked: `npm test` 55/55; `git diff -- server/test docs/api` empty after the fix; the broken variant now fails after 10 s (`checks/pa6/p1-tests.txt`).
