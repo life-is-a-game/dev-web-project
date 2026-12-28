@@ -1,0 +1,43 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { freeAssignments, sameApplicant } from '../src/domain/assignments.js';
+
+const slots = ['09:00', '09:20', '09:40', '10:00', '10:20'];
+const setup = {
+  slots,
+  interviewers: [
+    { id: 'content', positionIds: ['content'], slots },
+    { id: 'comms', positionIds: ['comms', 'design'], slots },
+  ],
+  rooms: [{ id: 'r1', selected: true }, { id: 'r2', selected: true }, { id: 'r3', selected: false }],
+};
+const app = (id, student, positionId, available) =>
+  ({ id, positionId, studentId: student, email: student + '@clubflow.test', slots: available });
+const applications = [
+  app('A01', 'a', 'content', slots.slice(0, 4)), app('A02', 'a', 'comms', slots.slice(0, 4)),
+  app('A03', 'c', 'content', ['09:20', '09:40']), app('A07', 'g', 'design', ['09:00', '09:20']),
+  app('A10', 'b', 'content', slots),
+];
+const row = (applicationId, start, interviewerId, roomId) => ({ applicationId, start, interviewerId, roomId });
+const schedule = { start: '09:00', end: '11:20', duration: 20, rows: [
+  row('A01', '09:00', 'content', 'r1'), row('A02', '09:00', 'comms', 'r2'), row('A03', '09:40', 'content', 'r1'),
+  row('A07', '09:20', 'comms', 'r2'), row('A10', '10:00', 'content', 'r1'),
+] };
+const free = (id, changes = {}) => freeAssignments(id, { ...schedule, ...changes }, setup, applications)
+  .map(({ start, interviewerId, roomId }) => [start, interviewerId, roomId].join(' '));
+
+test('Free combinations avoid the applicant, interviewer and room of every other interview', () => {
+  assert.deepEqual(free('A01'), ['09:20 content r1']);
+  assert.deepEqual(free('A02'), ['09:40 comms r2', '10:00 comms r2']);
+});
+
+test('Free combinations stay inside the interview window and are empty for an unknown application', () => {
+  assert.deepEqual(free('A02', { end: '10:00' }), ['09:40 comms r2']);
+  assert.deepEqual(free('A99'), []);
+});
+
+test('Applications of one person match by student ID or email, whatever the case', () => {
+  assert.equal(sameApplicant(applications[0], applications[1]), true);
+  assert.equal(sameApplicant(applications[0], { studentId: 'typo', email: 'A@ClubFlow.test' }), true);
+  assert.equal(sameApplicant(applications[0], applications[2]), false);
+});
