@@ -41,3 +41,16 @@ export function applicantConflicts(app, applications, rows) {
     .map((row) => shortlisted(row.applicationId))
     .filter((other) => other && sameApplicant(other, app));
 }
+
+const clock = (total) => String(Math.floor(total / 60)).padStart(2, '0') + ':' + String(total % 60).padStart(2, '0');
+
+// The saved interview of an application for the review list, or null when it has none.
+export function interviewState(app, schedule) {
+  const row = app.status === 'shortlisted' && schedule?.rows.find((item) => item.applicationId === app.id);
+  if (!row) return null;
+  return {
+    status: schedule.status === 'confirmed' ? 'Confirmed' : row.status,
+    time: row.start ? schedule.date + ' · ' + row.start + '–' + clock(minutes(row.start) + schedule.duration) : '',
+    reason: row.reason,
+  };
+}
