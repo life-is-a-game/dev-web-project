@@ -1,0 +1,33 @@
+const minutes = (time) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
+const same = (a, b) => Boolean(a && b) && a.trim().toLowerCase() === b.trim().toLowerCase();
+
+// The API gives no owner ID, so a person is recognised by the student ID or the email of the form.
+export const sameApplicant = (a, b) => same(a.studentId, b.studentId) || same(a.email, b.email);
+
+// The combinations that would make this application Proposed, to help the Executive choose.
+// The server still checks the chosen one.
+export function freeAssignments(applicationId, schedule, setup, applications) {
+  const find = (id) => applications.find((application) => application.id === id);
+  const app = find(applicationId);
+  if (!app) return [];
+  const busy = schedule.rows.filter((row) => row.applicationId !== applicationId && row.start);
+  const free = [];
+  for (const start of setup.slots) {
+    if (!app.slots.includes(start) || start < schedule.start ||
+      minutes(start) + schedule.duration > minutes(schedule.end)) continue;
+    const overlapping = busy.filter((row) => Math.abs(minutes(row.start) - minutes(start)) < schedule.duration);
+    if (overlapping.some((row) => {
+      const other = find(row.applicationId);
+      return other && sameApplicant(app, other);
+    })) continue;
+    for (const person of setup.interviewers) {
+      if (!person.positionIds.includes(app.positionId) || !person.slots.includes(start) ||
+        overlapping.some((row) => row.interviewerId === person.id)) continue;
+      for (const room of setup.rooms) {
+        if (!room.selected || overlapping.some((row) => row.roomId === room.id)) continue;
+        free.push({ start, interviewerId: person.id, roomId: room.id });
+      }
+    }
+  }
+  return free;
+}

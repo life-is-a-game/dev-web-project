@@ -3,13 +3,16 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { API, applicationPath, useSession } from './api';
 import { ApplicationFacts } from './applicant';
 import { ActionLink, dateLabel, Empty, Feedback, Field, Form, Page, Panel, Remote, Status, useAction } from './ui';
+import { sameApplicant } from '../domain/assignments';
 import { downloadCsv, normalize } from '../domain/utils';
 
-function ReviewDetails({ data, update, draft, setDraft }) {
+function ReviewDetails({ data, applications, update, draft, setDraft }) {
   const { request } = useSession();
   const [app, setApp] = useState(data.application);
   const note = draft ?? app.note;
   const action = useAction();
+  const alsoShortlisted = applications.filter((other) =>
+    other.id !== app.id && other.status === 'shortlisted' && sameApplicant(other, app));
   function submit(event) {
     event.preventDefault();
     if (note.length > 2000) return action.invalid({ note: 'Use at most 2000 characters.' });
@@ -25,6 +28,10 @@ function ReviewDetails({ data, update, draft, setDraft }) {
   }
   return <>
     <ApplicationFacts app={app} />
+    {alsoShortlisted.length > 0 && app.status !== 'rejected' && <p className="state" role="status">
+      {app.name} is also shortlisted for {alsoShortlisted.map((other) => other.position + ' (' + other.id + ')').join(', ')}.
+      You can shortlist both: each position gets its own interview, and the two interviews must be at different times.
+    </p>}
     <Form action={action} onSubmit={submit}>
       <Field label="Internal note" as="textarea" value={note} maxLength={2000} name="note"
         disabled={data.confirmed || action.pending} onChange={(event) => setDraft(event.target.value)} />
@@ -129,7 +136,7 @@ function ReviewList({ data }) {
         <div className="actions">
           <h2 id="review-detail" ref={drawerTitle} tabIndex={-1}>Review {id}</h2><ActionLink secondary to="/executive/review">Close details</ActionLink>
         </div>
-        <Remote paths={[applicationPath(id)]}>{(details) => <ReviewDetails key={id} data={details}
+        <Remote paths={[applicationPath(id)]}>{(details) => <ReviewDetails key={id} data={details} applications={applications}
           draft={drafts[id]} setDraft={(text) => setDrafts((previous) => ({ ...previous, [id]: text }))}
           update={(updated) => setApplications((previous) => previous.map((app) => app.id === updated.id ? updated : app))}
         />}</Remote>
