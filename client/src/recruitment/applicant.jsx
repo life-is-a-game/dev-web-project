@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { API, applicationPath, useSession } from './api';
+import { WaitForCampaign } from './entry';
 import { ActionLink, Choices, choices, CvButton, dateLabel, Empty, Feedback, Field, Form, Page, Panel, Remote, Status, useAction, validEmail } from './ui';
 
-function ApplyForm({ position, campaign, accepting, slots }) {
+function ApplyForm({ position, campaign, slots }) {
   const { user, request } = useSession();
   const navigate = useNavigate();
   const action = useAction();
@@ -43,7 +44,6 @@ function ApplyForm({ position, campaign, accepting, slots }) {
     <Panel>
       <h2>{position.title}</h2>
       <p>{campaign.name} · Applications close {dateLabel(campaign.closesAt)}</p>
-      {!accepting && <p className="state">Applications are closed. You can still open an existing application from My applications.</p>}
       <div className="grid">
         <Field label="Full name" value={form.name} name="name" maxLength={120}
           onChange={(event) => change('name', event.target.value)} />
@@ -71,10 +71,12 @@ function ApplyForm({ position, campaign, accepting, slots }) {
 export function Apply() {
   const { positionId } = useParams();
   return <Page title="Apply for a position" label="Applicant">
-    <Remote paths={[API.campaign, API.setup]}>{({ campaign, accepting }, { setup }) => {
+    <Remote paths={[API.campaign, API.setup]}>{({ campaign, status }, { setup }) => {
+      if (status === 'closed') return <WaitForCampaign />;
+      if (status === 'upcoming') return <Empty>Applications open on {dateLabel(campaign.opensAt)}. <Link to="/">View the campaign</Link>.</Empty>;
       const position = campaign.positions.find((row) => row.id === positionId);
       return position ? <ApplyForm key={position.id} position={position} campaign={campaign}
-        accepting={accepting} slots={setup.slots} /> : <Empty>This position is currently unavailable.</Empty>;
+        slots={setup.slots} /> : <Empty>This position is currently unavailable.</Empty>;
     }}</Remote>
   </Page>;
 }

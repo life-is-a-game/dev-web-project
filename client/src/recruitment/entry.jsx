@@ -6,11 +6,12 @@ import { ActionLink, dateLabel, Empty, Feedback, Field, Form, Page, Panel, Remot
 export const homes = { executive: '/executive', applicant: '/applicant', interviewer: '/interviewer' };
 export const roleNames = { executive: 'Executive', applicant: 'Applicant', interviewer: 'Interviewer' };
 
-export function CampaignInfo({ campaign, accepting, preview = false }) {
+export function CampaignInfo({ campaign, status, preview = false }) {
+  const upcoming = status === 'upcoming';
   return <>
     <Panel className="campaign-overview">
       <div className="actions"><p className="page-label">{campaign.club}</p>
-        {!preview && <Status value={accepting ? 'Applications open' : 'Applications closed'} />}
+        {!preview && <Status value={upcoming ? 'Opening soon' : 'Applications open'} />}
       </div>
       {preview && <h2>{campaign.name || 'Untitled campaign'}</h2>}
       <p>{campaign.description || 'No description.'}</p>
@@ -18,6 +19,7 @@ export function CampaignInfo({ campaign, accepting, preview = false }) {
         <div><dt>Opens</dt><dd>{dateLabel(campaign.opensAt) || '—'}</dd></div>
         <div><dt>Closes</dt><dd>{dateLabel(campaign.closesAt) || '—'}</dd></div>
       </dl>
+      {upcoming && <p className="state">Applications open on {dateLabel(campaign.opensAt)}.</p>}
       <h2>Application instructions</h2><p>{campaign.instructions || 'No instructions.'}</p>
     </Panel>
     <h2>Open positions</h2>
@@ -33,7 +35,7 @@ export function CampaignInfo({ campaign, accepting, preview = false }) {
             <p className="muted">{position.quota ?? '—'} openings</p>
             <p>{position.description}</p>
             <p><strong>Requirements</strong><br />{position.requirements || '—'}</p>
-            {!preview && <ActionLink to={'/apply/' + position.id}>{accepting ? 'Apply' : 'View application form'}</ActionLink>}
+            {!preview && !upcoming && <ActionLink to={'/apply/' + position.id}>Apply</ActionLink>}
           </div>)}
         </section>;
       })}
@@ -41,10 +43,25 @@ export function CampaignInfo({ campaign, accepting, preview = false }) {
   </>;
 }
 
+// Shown in place of a closed campaign: its details no longer apply to anyone.
+export function WaitForCampaign() {
+  const { user } = useSession();
+  return <Panel>
+    <h2>Please wait for the next campaign</h2>
+    <p role="status">Applications are closed. The next recruitment campaign will appear here once it is published.</p>
+    {user?.role === 'applicant' && <div className="actions">
+      <ActionLink to="/applicant/applications" secondary>My applications</ActionLink>
+    </div>}
+  </Panel>;
+}
+
 export function PublicCampaign() {
-  return <Remote paths={[API.campaign]} fallbackTitle="Club recruitment">{({ campaign, accepting }) => <>
+  return <Remote paths={[API.campaign]} fallbackTitle="Club recruitment">{({ campaign, status }) => status === 'closed' ? <>
+    <Page title="No open campaign" label="Club recruitment" />
+    <WaitForCampaign />
+  </> : <>
     <Page title={campaign.name} label="Club recruitment" />
-    <CampaignInfo campaign={campaign} accepting={accepting} />
+    <CampaignInfo campaign={campaign} status={status} />
   </>}</Remote>;
 }
 

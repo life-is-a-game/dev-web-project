@@ -10,13 +10,27 @@ const baseFields = [
   ['description', 'Description', 'textarea'], ['instructions', 'Application instructions', 'textarea'],
 ];
 
-function draftFields(form, publish, now) {
+// A closed campaign is published again with the same content and new dates: the old opening becomes now, and the
+// Executive chooses the closing time. Dates of a draft that still apply are kept.
+function reopenDates(campaign, now) {
+  return {
+    ...campaign,
+    opensAt: campaign.opensAt.slice(0, 10) < now.slice(0, 10) ? now : campaign.opensAt,
+    closesAt: campaign.closesAt <= now ? '' : campaign.closesAt,
+  };
+}
+
+function draftFields(form, publish, now, keptOpening) {
   const errors = {};
   for (const [name, , type] of baseFields) {
     if (publish && !form[name].trim()) errors[name] = 'Required.';
     if (form[name].length > (type === 'textarea' ? 4000 : 120)) errors[name] = 'Shorten this field.';
   }
   if (!publish) return errors;
+  const today = now.slice(0, 10);
+  if (form.opensAt && form.opensAt !== keptOpening && form.opensAt.slice(0, 10) < today) {
+    errors.opensAt = 'Opening must be today, ' + today + ', or later.';
+  }
   if (form.opensAt && form.closesAt && form.closesAt <= form.opensAt) errors.closesAt = 'Closing must be after opening.';
   else if (form.closesAt && form.closesAt <= now) errors.closesAt = 'Closing must be later than the current time, ' + dateLabel(now) + '.';
   if (!form.departments.length) errors.departments = 'Add a department.';
@@ -36,14 +50,19 @@ function draftFields(form, publish, now) {
   return errors;
 }
 
-function CampaignEditor({ data }) {
+const windowLabels = { upcoming: 'Opening soon', open: 'Applications open', closed: 'Applications closed' };
+
+function CampaignEditor({ data, published }) {
   const { request } = useSession();
-  const [form, setForm] = useState(data.campaign);
-  const [accepting, setAccepting] = useState(data.accepting);
+  const [status, setStatus] = useState(published.status);
+  const [opensAt, setOpensAt] = useState(published.campaign.opensAt);
+  const [form, setForm] = useState(() => published.status === 'closed' && !data.confirmed ?
+    reopenDates(data.campaign, data.now) : data.campaign);
   const [preview, setPreview] = useState(false);
   const [closePrompt, setClosePrompt] = useState(false);
   const action = useAction();
   const locked = data.confirmed;
+  const closed = status === 'closed';
   const disabled = locked || action.pending;
   const field = (key, value) => setForm((previous) => ({ ...previous, [key]: value }));
   const updateRow = (group, id, key, value) => field(group,
@@ -69,7 +88,7 @@ function CampaignEditor({ data }) {
   function save(event) {
     event.preventDefault();
     const publish = event.nativeEvent.submitter?.value === 'publish';
-    const errors = draftFields(form, publish, data.now);
+    const errors = draftFields(form, publish, data.now, closed ? null : opensAt);
     if (Object.keys(errors).length) return action.invalid(errors);
     const body = withoutId({
       ...form,
@@ -78,7 +97,10 @@ function CampaignEditor({ data }) {
     action.run(async () => {
       const updated = await request(publish ? API.campaign + '/publish' : API.draft, { method: publish ? 'POST' : 'PUT', body });
       setForm(updated.campaign);
-      setAccepting(updated.accepting);
+      if (publish) {
+        setStatus(updated.accepting ? 'open' : 'upcoming');
+        setOpensAt(updated.campaign.opensAt);
+      }
       setPreview(false);
     }, publish ? 'Campaign published.' : 'Draft saved.');
   }
@@ -86,8 +108,8 @@ function CampaignEditor({ data }) {
   function closeApplications() {
     action.run(async () => {
       const value = await request(API.campaign + '/close', { method: 'POST' });
-      field('closesAt', value.campaign.closesAt);
-      setAccepting(false);
+      setForm((previous) => reopenDates({ ...previous, closesAt: value.campaign.closesAt }, value.now));
+      setStatus('closed');
       setClosePrompt(false);
     }, 'Applications closed.');
   }
@@ -105,15 +127,17 @@ function CampaignEditor({ data }) {
 
   return <div className="stack">
     <div className="actions">
-      <Status value={locked ? 'Confirmed' : accepting ? 'Applications open' : 'Applications closed'} />
+      <Status value={locked ? 'Confirmed' : windowLabels[status]} />
       <Link to="/">View published campaign</Link>
       <ActionLink to="/executive/setup" secondary>Interview setup</ActionLink>
       <ActionLink to="/executive/review" secondary>Applications</ActionLink>
     </div>
     {locked && <p className="state">Campaign editing is locked because the schedule is confirmed.</p>}
+    {closed && !locked && <p className="state">Applications are closed and applicants are asked to wait for the next campaign. To recruit again, choose new dates, change anything else you need and select Reopen Campaign. Existing applications are kept.</p>}
     <Form action={action} onSubmit={save} className="stack">
       <Panel>
         <h2>Campaign details</h2>
+        <p className="muted">ClubFlow's current time is {dateLabel(data.now)}. A new opening date must be today or later, and closing must be after opening.</p>
         <div className="grid">{baseFields.map(([key, label, type]) => <Field key={key}
           label={label} as={type === 'textarea' ? type : undefined} type={type === 'datetime-local' ? type : undefined}
           maxLength={type === 'textarea' ? 4000 : type ? undefined : 120} value={form[key]} disabled={disabled}
@@ -155,12 +179,12 @@ function CampaignEditor({ data }) {
       <div className="actions">
         <button type="submit" className="secondary" value="draft" disabled={disabled}>Save as Draft</button>
         <button type="button" className="secondary" aria-expanded={preview} onClick={() => setPreview(!preview)}>{preview ? 'Hide preview' : 'Preview Campaign'}</button>
-        <button type="submit" value="publish" disabled={disabled}>Publish Campaign</button>
-        {accepting && !locked && <button type="button" className="secondary" aria-expanded={closePrompt} disabled={action.pending}
+        <button type="submit" value="publish" disabled={disabled}>{closed && !locked ? 'Reopen Campaign' : 'Publish Campaign'}</button>
+        {status === 'open' && !locked && <button type="button" className="secondary" aria-expanded={closePrompt} disabled={action.pending}
           onClick={() => setClosePrompt(!closePrompt)}>Close applications</button>}
       </div>
     </Form>
-    {closePrompt && <Panel><p>Closing ends new applications for all positions.</p>
+    {closePrompt && <Panel><p>Closing ends new applications for all positions and hides the campaign from applicants. You can reopen it with new dates until the schedule is confirmed.</p>
       <button type="button" disabled={action.pending} onClick={closeApplications}>Confirm closing</button>
     </Panel>}
     {preview && <CampaignInfo campaign={form} preview />}
@@ -169,7 +193,7 @@ function CampaignEditor({ data }) {
 
 export function CampaignSetup() {
   return <Page title="Create Recruitment Campaign" label="Executive">
-    <Remote paths={[API.draft]}>{(data) => <CampaignEditor data={data} />}</Remote>
+    <Remote paths={[API.draft, API.campaign]}>{(data, published) => <CampaignEditor data={data} published={published} />}</Remote>
   </Page>;
 }
 
