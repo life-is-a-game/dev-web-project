@@ -4,11 +4,15 @@ import { API, applicationPath, useSession } from './api';
 import { WaitForCampaign } from './entry';
 import { ActionLink, Choices, choices, CvButton, dateLabel, Empty, Feedback, Field, Form, Page, Panel, Remote, Status, useAction, validEmail } from './ui';
 
-function ApplyForm({ position, campaign, slots }) {
+// With `existing`, an application that is not reviewed yet: the form starts from its answers and updates it.
+function ApplyForm({ position, campaign, slots, existing }) {
   const { user, request } = useSession();
   const navigate = useNavigate();
   const action = useAction();
-  const [form, setForm] = useState({ name: user.name, studentId: '', email: '', statement: '', slots: [], cv: null });
+  const [form, setForm] = useState(() => existing ? {
+    name: existing.name, studentId: existing.studentId, email: existing.email, statement: existing.statement,
+    slots: existing.slots.filter((slot) => slots.includes(slot)), cv: null,
+  } : { name: user.name, studentId: '', email: '', statement: '', slots: [], cv: null });
   const wordCount = form.statement.trim().split(/\s+/).filter(Boolean).length;
   const change = (key, value) => setForm((previous) => ({ ...previous, [key]: value }));
   async function submit(event) {
@@ -20,15 +24,22 @@ function ApplyForm({ position, campaign, slots }) {
     if (!wordCount) errors.statement = 'Enter a statement of 1–300 words.';
     else if (wordCount > 300) errors.statement = 'Use at most 300 words; this has ' + wordCount + '.';
     if (!form.slots.length) errors.slots = 'Choose at least one interview slot.';
-    if (!form.cv) errors.cv = 'Choose your CV.';
-    else if (!/\.pdf$/i.test(form.cv.name) || (form.cv.type && form.cv.type !== 'application/pdf')) errors.cv = 'The CV must be a PDF file.';
+    if (!form.cv) {
+      if (!existing) errors.cv = 'Choose your CV.';
+    } else if (!/\.pdf$/i.test(form.cv.name) || (form.cv.type && form.cv.type !== 'application/pdf')) errors.cv = 'The CV must be a PDF file.';
     else if (form.cv.size > 5 * 1024 * 1024) errors.cv = 'The CV must be at most 5 MB.';
     if (Object.keys(errors).length) return action.invalid(errors);
     const body = new FormData();
-    for (const key of ['name', 'studentId', 'email', 'statement', 'cv']) body.set(key, form[key]);
+    for (const key of ['name', 'studentId', 'email', 'statement']) body.set(key, form[key]);
+    if (form.cv) body.set('cv', form.cv);
     body.set('slots', JSON.stringify(form.slots));
-    body.set('positionId', position.id);
+    if (!existing) body.set('positionId', position.id);
     await action.run(async () => {
+      if (existing) {
+        await request(applicationPath(existing.id), { method: 'PUT', body });
+        navigate('/applicant/applications/' + existing.id, { state: { message: 'Application updated.' } });
+        return;
+      }
       try {
         const { id } = await request(API.applications, { method: 'POST', body });
         navigate('/applicant/applications/' + id, { state: { message: 'Application submitted.' } });
@@ -44,6 +55,7 @@ function ApplyForm({ position, campaign, slots }) {
     <Panel>
       <h2>{position.title}</h2>
       <p>{campaign.name} · Applications close {dateLabel(campaign.closesAt)}</p>
+      {existing && <p className="state">You applied on {dateLabel(existing.submittedAt)} ({existing.id}). You can change your answers until the application is reviewed.</p>}
       <div className="grid">
         <Field label="Full name" value={form.name} name="name" maxLength={120}
           onChange={(event) => change('name', event.target.value)} />
@@ -55,14 +67,15 @@ function ApplyForm({ position, campaign, slots }) {
       <Field label="Motivation statement" as="textarea" value={form.statement} name="statement"
         onChange={(event) => change('statement', event.target.value)} />
       <p className="muted">{wordCount} / 300 words</p>
-      <Field label="CV (PDF, up to 5 MB)" type="file" accept=".pdf,application/pdf"
+      {existing && <><p><strong>Current CV:</strong> {existing.cvName}. Choose a file only to replace it.</p><CvButton application={existing} /></>}
+      <Field label={existing ? 'New CV (PDF, up to 5 MB, optional)' : 'CV (PDF, up to 5 MB)'} type="file" accept=".pdf,application/pdf"
         name="cv" onChange={(event) => change('cv', event.target.files[0])} />
       <Choices legend="Interview availability" selected={form.slots} items={choices(slots)}
         name="slots" change={(value) => change('slots', value)} />
     </Panel>
     <Feedback action={action} />
     <div className="actions">
-      <button type="submit" disabled={action.pending}>{action.pending ? 'Submitting…' : 'Submit application'}</button>
+      <button type="submit" disabled={action.pending}>{existing ? action.pending ? 'Updating…' : 'Update application' : action.pending ? 'Submitting…' : 'Submit application'}</button>
       <ActionLink to="/applicant/applications" secondary>My applications</ActionLink>
     </div>
   </Form>;
@@ -71,12 +84,19 @@ function ApplyForm({ position, campaign, slots }) {
 export function Apply() {
   const { positionId } = useParams();
   return <Page title="Apply for a position" label="Applicant">
-    <Remote paths={[API.campaign, API.setup]}>{({ campaign, status }, { setup }) => {
+    <Remote paths={[API.campaign, API.setup, API.applications]}>{({ campaign, status }, { setup }, { applications }) => {
       if (status === 'closed') return <WaitForCampaign />;
       if (status === 'upcoming') return <Empty>Applications open on {dateLabel(campaign.opensAt)}. <Link to="/">View the campaign</Link>.</Empty>;
       const position = campaign.positions.find((row) => row.id === positionId);
+      const existing = applications.find((app) => app.positionId === positionId);
+      if (existing && existing.status !== 'submitted') return <Panel>
+        <h2>{existing.position}</h2>
+        <p><Status value={existing.status} /></p>
+        <p>This application has been reviewed and can no longer be changed.</p>
+        <ActionLink to={'/applicant/applications/' + existing.id} secondary>View application</ActionLink>
+      </Panel>;
       return position ? <ApplyForm key={position.id} position={position} campaign={campaign}
-        slots={setup.slots} /> : <Empty>This position is currently unavailable.</Empty>;
+        slots={setup.slots} existing={existing} /> : <Empty>This position is currently unavailable.</Empty>;
     }}</Remote>
   </Page>;
 }

@@ -6,7 +6,14 @@ import { ActionLink, dateLabel, Empty, Feedback, Field, Form, Page, Panel, Remot
 export const homes = { executive: '/executive', applicant: '/applicant', interviewer: '/interviewer' };
 export const roleNames = { executive: 'Executive', applicant: 'Applicant', interviewer: 'Interviewer' };
 
-export function CampaignInfo({ campaign, status, preview = false }) {
+// What an applicant can do for a position: apply once, update until the review, then only follow the outcome.
+function PositionAction({ position, own }) {
+  if (!own) return <ActionLink to={'/apply/' + position.id}>Apply</ActionLink>;
+  if (own.status === 'submitted') return <ActionLink to={'/apply/' + position.id}>Update CV</ActionLink>;
+  return <div className="actions"><Status value={own.status} /><Link to={'/applicant/applications/' + own.id}>View application</Link></div>;
+}
+
+export function CampaignInfo({ campaign, status, applications = [], preview = false }) {
   const upcoming = status === 'upcoming';
   return <>
     <Panel className="campaign-overview">
@@ -35,7 +42,8 @@ export function CampaignInfo({ campaign, status, preview = false }) {
             <p className="muted">{position.quota ?? '—'} openings</p>
             <p>{position.description}</p>
             <p><strong>Requirements</strong><br />{position.requirements || '—'}</p>
-            {!preview && !upcoming && <ActionLink to={'/apply/' + position.id}>Apply</ActionLink>}
+            {!preview && !upcoming && <PositionAction position={position}
+              own={applications.find((app) => app.positionId === position.id)} />}
           </div>)}
         </section>;
       })}
@@ -56,12 +64,14 @@ export function WaitForCampaign() {
 }
 
 export function PublicCampaign() {
-  return <Remote paths={[API.campaign]} fallbackTitle="Club recruitment">{({ campaign, status }) => status === 'closed' ? <>
+  const { user } = useSession();
+  const paths = user?.role === 'applicant' ? [API.campaign, API.applications] : [API.campaign];
+  return <Remote paths={paths} fallbackTitle="Club recruitment">{({ campaign, status }, own) => status === 'closed' ? <>
     <Page title="No open campaign" label="Club recruitment" />
     <WaitForCampaign />
   </> : <>
     <Page title={campaign.name} label="Club recruitment" />
-    <CampaignInfo campaign={campaign} status={status} />
+    <CampaignInfo campaign={campaign} status={status} applications={own?.applications} />
   </>}</Remote>;
 }
 
