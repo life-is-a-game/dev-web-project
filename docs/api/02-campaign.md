@@ -10,7 +10,13 @@ There is one campaign, with a published version that everyone sees and a draft v
 
 **Roles:** public. No parameters.
 
-**200:** `campaign` (the published version) and `accepting`.
+**200:** `campaign` (the published version), `accepting` and `status`:
+
+| `status` | Meaning |
+| --- | --- |
+| `upcoming` | Published, and `now` is before `opensAt`. |
+| `open` | Applications are taken now; the only status where `accepting` is true. |
+| `closed` | The Executive closed applications, or `closesAt` has passed. The front end hides the old campaign and asks visitors to wait for the next one. |
 
 **Errors**
 
@@ -28,7 +34,7 @@ GET /api/campaign
 HTTP/1.1 200 OK
 Content-Type: application/json
 
-{"campaign": {"id": "fall26", "name": "Fall 2026 Recruitment", "club": "Student Activities Board", "description": "Join the team behind campus events and stories.", "opensAt": "2026-11-16T09:00", "closesAt": "2026-11-23T17:00", "instructions": "Choose a position, upload your CV and share your availability.", "departments": [{"id": "media", "name": "Media & Outreach"}, {"id": "creative", "name": "Creative Studio"}], "positions": [{"id": "content", "departmentId": "media", "title": "Content", "quota": 3, "description": "Write stories for the campus community.", "requirements": "A writing sample."}, {"id": "comms", "departmentId": "media", "title": "Communications", "quota": 2, "description": "Coordinate campaign announcements.", "requirements": "Clear written communication."}, {"id": "design", "departmentId": "creative", "title": "Design", "quota": 1, "description": "Prepare posters and social media visuals.", "requirements": "Two or three sample designs."}]}, "accepting": true}
+{"campaign": {"id": "fall26", "name": "Fall 2026 Recruitment", "club": "Student Activities Board", "description": "Join the team behind campus events and stories.", "opensAt": "2026-11-16T09:00", "closesAt": "2026-11-23T17:00", "instructions": "Choose a position, upload your CV and share your availability.", "departments": [{"id": "media", "name": "Media & Outreach"}, {"id": "creative", "name": "Creative Studio"}], "positions": [{"id": "content", "departmentId": "media", "title": "Content", "quota": 3, "description": "Write stories for the campus community.", "requirements": "A writing sample."}, {"id": "comms", "departmentId": "media", "title": "Communications", "quota": 2, "description": "Coordinate campaign announcements.", "requirements": "Clear written communication."}, {"id": "design", "departmentId": "creative", "title": "Design", "quota": 1, "description": "Prepare posters and social media visuals.", "requirements": "Two or three sample designs."}]}, "accepting": true, "status": "open"}
 ```
 
 ## GET /api/campaign/draft
@@ -95,7 +101,7 @@ Content-Type: application/json
 | `club` | string | to publish | ≤ 120 |
 | `description` | string | to publish | ≤ 4000 |
 | `instructions` | string | to publish | ≤ 4000 |
-| `opensAt` | string `YYYY-MM-DDTHH:mm` | to publish | a real date and time |
+| `opensAt` | string `YYYY-MM-DDTHH:mm` | to publish | a real date and time; to publish, on the day of `now` or later, unless the published campaign is not closed and keeps its `opensAt` |
 | `closesAt` | string `YYYY-MM-DDTHH:mm` | to publish | after `opensAt` and, to publish, after `now` |
 | `departments` | list | to publish | 0–30 rows in a draft, 1–30 to publish |
 | `departments[].id` | string | yes | 1–64 of `A–Z a–z 0–9 _ -`, unique in the list |
@@ -159,16 +165,17 @@ Content-Type: application/json
 
 **Roles:** Executive. The body is the one of `PUT /api/campaign/draft`, with every field filled in. It replaces both the draft and the published version.
 
+Publishing also changes the dates of a campaign and reopens a closed one, until the schedule is confirmed. A reopened campaign needs a new opening and closing time. It keeps its applications, so an applicant still cannot apply twice for a position.
+
 **200:** the draft answer.
 
 **Errors**
 
 | Status | Code | When |
 | --- | --- | --- |
-| 400 | `validation` | A field is empty or over its limit, a date is impossible (closing not after opening, or already past), a position has no department, or a position that has applications was removed (`fields.positions`). |
+| 400 | `validation` | A field is empty or over its limit, a date is impossible (closing not after opening or already past, or a new opening before today), a position has no department, or a position that has applications was removed (`fields.positions`). |
 | 401 | `sign_in` | No token, or an unknown token. |
 | 403 | `forbidden` | The signed-in role may not call this endpoint. |
-| 409 | `closed` | Applications were closed; the campaign cannot be published again. |
 | 409 | `locked` | The schedule is confirmed; everything before it is read-only. |
 
 Publishing with a missing name, a closing date before the opening date and a quota of 0.
@@ -202,7 +209,7 @@ Content-Type: application/json
 HTTP/1.1 400 Bad Request
 Content-Type: application/json
 
-{"error": {"code": "validation", "message": "Check the highlighted fields.", "fields": {"closesAt": "Closing must be later than the current time, 2026-11-18 09:00."}, "details": {}}}
+{"error": {"code": "validation", "message": "Check the highlighted fields.", "fields": {"opensAt": "Opening must be today, 2026-11-18, or later.", "closesAt": "Closing must be later than the current time, 2026-11-18 09:00."}, "details": {}}}
 ```
 
 Publish Campaign.
@@ -222,7 +229,68 @@ Content-Type: application/json
 {"campaign": {"id": "fall26", "name": "Fall 2026 Recruitment", "club": "Student Activities Board", "description": "Join the team behind campus events and stories.", "opensAt": "2026-11-16T09:00", "closesAt": "2026-11-23T17:00", "instructions": "Choose a position, upload your CV and share your availability.", "departments": [{"id": "media", "name": "Media & Outreach"}, {"id": "creative", "name": "Creative Studio"}], "positions": [{"id": "content", "departmentId": "media", "title": "Content", "quota": 3, "description": "Write stories for the campus community.", "requirements": "A writing sample."}, {"id": "comms", "departmentId": "media", "title": "Communications", "quota": 2, "description": "Coordinate campaign announcements.", "requirements": "Clear written communication."}, {"id": "design", "departmentId": "creative", "title": "Design", "quota": 1, "description": "Prepare posters and social media visuals.", "requirements": "Two or three sample designs."}]}, "confirmed": false, "accepting": true, "now": "2026-11-18T09:00"}
 ```
 
-The example of `POST /api/campaign/close` is in [05-schedule.md](05-schedule.md), because closing comes after the applications.
+The Executive closes applications.
+
+```http
+POST /api/campaign/close
+Authorization: Bearer {{token:exec}}
+```
+
+```http
+HTTP/1.1 200 OK
+Content-Type: application/json
+
+{"campaign": {"id": "fall26", …}, "confirmed": false, "accepting": false, "now": "2026-11-18T09:00"}
+```
+
+Visitors now see a closed campaign.
+
+```http
+GET /api/campaign
+```
+
+```http
+HTTP/1.1 200 OK
+Content-Type: application/json
+
+{"campaign": {"id": "fall26", …}, "accepting": false, "status": "closed"}
+```
+
+Reopening it with the old opening date.
+
+```http
+POST /api/campaign/publish
+Authorization: Bearer {{token:exec}}
+Content-Type: application/json
+
+{"name": "Fall 2026 Recruitment", "club": "Student Activities Board", "description": "Join the team behind campus events and stories.", "opensAt": "2026-11-16T09:00", "closesAt": "2026-11-30T17:00", "instructions": "Choose a position, upload your CV and share your availability.", "departments": [{"id": "media", "name": "Media & Outreach"}, {"id": "creative", "name": "Creative Studio"}], "positions": [{"id": "content", "departmentId": "media", "title": "Content", "quota": 3, "description": "Write stories for the campus community.", "requirements": "A writing sample."}, {"id": "comms", "departmentId": "media", "title": "Communications", "quota": 2, "description": "Coordinate campaign announcements.", "requirements": "Clear written communication."}, {"id": "design", "departmentId": "creative", "title": "Design", "quota": 1, "description": "Prepare posters and social media visuals.", "requirements": "Two or three sample designs."}]}
+```
+
+```http
+HTTP/1.1 400 Bad Request
+Content-Type: application/json
+
+{"error": {"code": "validation", "message": "Check the highlighted fields.", "fields": {"opensAt": "Opening must be today, 2026-11-18, or later."}, "details": {}}}
+```
+
+Reopening the same campaign with new dates.
+
+```http
+POST /api/campaign/publish
+Authorization: Bearer {{token:exec}}
+Content-Type: application/json
+
+{"name": "Fall 2026 Recruitment", "club": "Student Activities Board", "description": "Join the team behind campus events and stories.", "opensAt": "2026-11-18T09:00", "closesAt": "2026-11-30T17:00", "instructions": "Choose a position, upload your CV and share your availability.", "departments": [{"id": "media", "name": "Media & Outreach"}, {"id": "creative", "name": "Creative Studio"}], "positions": [{"id": "content", "departmentId": "media", "title": "Content", "quota": 3, "description": "Write stories for the campus community.", "requirements": "A writing sample."}, {"id": "comms", "departmentId": "media", "title": "Communications", "quota": 2, "description": "Coordinate campaign announcements.", "requirements": "Clear written communication."}, {"id": "design", "departmentId": "creative", "title": "Design", "quota": 1, "description": "Prepare posters and social media visuals.", "requirements": "Two or three sample designs."}]}
+```
+
+```http
+HTTP/1.1 200 OK
+Content-Type: application/json
+
+{"campaign": {"id": "fall26", "opensAt": "2026-11-18T09:00", "closesAt": "2026-11-30T17:00", …}, "confirmed": false, "accepting": true, "now": "2026-11-18T09:00"}
+```
+
+The errors of `POST /api/campaign/close` are in [05-schedule.md](05-schedule.md).
 
 ## Changes
 
@@ -231,3 +299,4 @@ The example of `POST /api/campaign/close` is in [05-schedule.md](05-schedule.md)
 - 2026-11-30 — `now` added to the draft answer, and publishing refuses a closing time that is already past: a 2020 window was accepted and closed the campaign at once.
 - 2026-11-30 — Field and error tables, and 400/401/403 examples.
 - 2026-12-07 — PA#4: the clock comes from `APP_NOW` and is kept in the database. Runs on a fresh seed with no setup requests.
+- 2026-12-28 — `status` added to the public answer. Publishing reopens a closed campaign (409 `closed` removed from publish) and refuses a new opening date before today.

@@ -68,3 +68,4 @@ For schedule examples, the contract checker replaces `{{schedule-etag}}` with th
 - 2026-11-30 — `PATCH /api/schedule/rows/:id` replaced by `POST /api/schedule/check` (see 05-schedule.md).
 - 2026-11-30 — Status codes and error fields written as a table; the order of checks added.
 - 2026-12-07 — PA#4: the token is a JWT with an 8-hour expiry; unknown body fields and query strings are ignored; every file runs on a fresh seed of the server.
+- 2026-12-28 — The public campaign has a `status`; a closed campaign can be published again with new dates (see 02-campaign.md).
