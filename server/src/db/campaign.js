@@ -4,7 +4,7 @@ import { pool } from './pool.js';
 
 export const campaignId = 'fall26';
 
-const stateColumns = 'SELECT c.id, c.name, c.club, c.description, c.instructions, c.opens_at, c.closes_at, c.draft, c.closed, c.duration, c.slots, c.clock, c.interviews_complete, s.status AS schedule_status FROM campaigns c LEFT JOIN schedules s ON s.campaign_id = c.id WHERE c.id = $1';
+const stateColumns = 'SELECT c.id, c.name, c.club, c.description, c.instructions, c.opens_at, c.closes_at, c.draft, c.closed, c.duration, c.slots, c.interview_date, c.clock, c.interviews_complete, s.status AS schedule_status FROM campaigns c LEFT JOIN schedules s ON s.campaign_id = c.id WHERE c.id = $1';
 
 // The campaign row with `confirmed`, `status`, `accepting` and `now`. `lock` holds the row until the transaction ends,
 // so two requests that change the state run one after the other.
@@ -66,8 +66,9 @@ export async function positionsWithApplications(db) {
 }
 
 // Replaces the published version with `draft`, which has passed every check, and reopens a closed campaign.
+// An interview date that is no longer after the closing day is cleared.
 export async function publish(db, draft) {
-  await db.query('UPDATE campaigns SET name = $2, club = $3, description = $4, instructions = $5, opens_at = $6, closes_at = $7, draft = $8, closed = false WHERE id = $1',
+  await db.query('UPDATE campaigns SET name = $2, club = $3, description = $4, instructions = $5, opens_at = $6, closes_at = $7, draft = $8, closed = false, interview_date = CASE WHEN interview_date > left($7, 10) THEN interview_date END WHERE id = $1',
     [campaignId, draft.name, draft.club, draft.description, draft.instructions, draft.opensAt, draft.closesAt, JSON.stringify(draft)]);
   const kept = draft.positions.map((position) => position.id);
   await db.query('DELETE FROM interviewer_positions WHERE campaign_id = $1 AND NOT (position_id = ANY($2))', [campaignId, kept]);
@@ -88,6 +89,7 @@ export async function loadSetup(db, state) {
   const links = await db.query('SELECT ip.user_id, ip.position_id FROM interviewer_positions ip JOIN positions p ON p.campaign_id = ip.campaign_id AND p.id = ip.position_id WHERE ip.campaign_id = $1 ORDER BY p.sort', [campaignId]);
   const rooms = await db.query('SELECT id, name, selected FROM rooms ORDER BY id', []);
   return {
+    interviewDate: state.row.interview_date,
     duration: state.row.duration,
     slots: state.row.slots,
     interviewers: people.rows.map((person) => ({
@@ -110,6 +112,12 @@ export async function saveSetup(db, body) {
     }
   }
   await db.query('UPDATE rooms SET selected = (id = ANY($1))', [body.roomIds]);
+}
+
+// The one interview date. A draft schedule moves with it, since its rows only hold times.
+export async function setInterviewDate(db, date) {
+  await db.query('UPDATE campaigns SET interview_date = $2 WHERE id = $1', [campaignId, date]);
+  if (date) await db.query('UPDATE schedules SET date = $2 WHERE campaign_id = $1 AND status = $3', [campaignId, date, 'draft']);
 }
 
 // A draft schedule is removed when the interview length changes; it must be generated again.

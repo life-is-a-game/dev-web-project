@@ -41,6 +41,12 @@ export async function insertApplication(db, app) {
       app.cvName, app.cvFile, app.submittedAt]);
 }
 
+// The applicant's own answers. Without a new CV the stored one stays.
+export async function updateApplication(db, id, app) {
+  await db.query('UPDATE applications SET student_id = $3, name = $4, email = $5, statement = $6, slots = $7, cv_name = COALESCE($8, cv_name), cv_file = COALESCE($9, cv_file) WHERE campaign_id = $1 AND id = $2',
+    [campaignId, id, app.studentId, app.name, app.email, app.statement, app.slots, app.cvName, app.cvFile]);
+}
+
 // One application only: the id in the WHERE clause comes from the path.
 export async function reviewApplication(db, id, status, note) {
   await db.query('UPDATE applications SET status = COALESCE($3, status), note = $4 WHERE campaign_id = $1 AND id = $2',

@@ -434,3 +434,43 @@ Asked for: By Võ Nguyên Khoa: bring in main and adapt the campaign work to it.
 Kept: Main's layout and demo workflow as they are, and both sides' AI log entries; only `AI-LOG.md` conflicted.
 Changed: The new demo starts with a draft for 24 November, so reopening a campaign past that date blocked confirmation without naming the date. `cf27080` lists it among the blockers.
 Checked: Server tests 58/58 (in parallel on separate databases), the other gates, `demo.mjs --check`, and close, reopen and the blocker in the browser with the demo data.
+
+### 2026-12-28 — Resolving a schedule conflict
+Tool: Claude Code, Node's test runner, PostgreSQL 18 and the desktop app's browser.
+Asked for: By Võ Nguyên Khoa: two applications of one student can both be shortlisted and then conflict; a conflict still shows as Conflict after Resolve.
+Kept: The server's rules, the contract, and shortlisting per application: section 3.4 of the course brief shortlists both applications of Student A.
+Changed: In the demo draft only 1 of 28 choices for A01 was valid, and the editor closed on any of them. It now lists the free combinations, stays open with the reason until the row is Proposed, and warns about unsaved edits (`3db2868`, `8acc871`; red test `e9c28f9`). Application review says when the same applicant is already shortlisted for another position.
+Rejected: Blocking the second shortlist, which the brief rules out.
+Checked: Client tests 10/10, server tests 58/58, the other gates, and an unresolved then a resolved A01 in the browser with the demo data.
+
+### 2026-12-28 — Shortlist lock during a schedule conflict
+Tool: Claude Code, Node's test runner, PostgreSQL 18 and the desktop app's browser.
+Asked for: By Võ Nguyên Khoa: lock an application that is not shortlisted yet, to avoid accepting it by mistake, and say which other request conflicts and that Resolve handles it.
+Kept: The server, the contract, Reject and Save note. Two applications of one student can both be shortlisted when their interviews do not conflict.
+Changed: Shortlist Candidate is disabled while the same applicant has interviews in Conflict in the saved draft, with a link to Interview Scheduling (red test `4071faa`, `53faae6`). It is a guard on the screen; the server does not refuse the request.
+Rejected: Rejecting the other applications automatically, which the course brief rules out.
+Checked: Client tests 11/11, server tests 58/58, the other gates, and in the browser: A12 locked, A11 free, and A12 free after resolving A01.
+
+### 2026-12-28 — Application review follows the saved schedule
+Tool: Claude Code, Node's test runner, PostgreSQL 18 and the desktop app's browser.
+Asked for: By Võ Nguyên Khoa: whether a resolved conflict changes the database and Application review, and to synchronise them if not.
+Kept: The server and the contract. Apply checks an edit and Save Changes stores it, as the course brief describes. The screening status stays Shortlisted.
+Changed: Application review shows the saved interview of each shortlisted application and reads it again after a decision and when the window gets the focus (red test `7e60210`, `ec83732`).
+Rejected: Saving on Apply, since the brief keeps Save Changes as a separate step.
+Checked: Client tests 12/12, server tests 58/58, the other gates. In the demo, the API returned 09:00 for A01 after a check and 09:20 after a save, and the open review list went from Conflict to Proposed on focus.
+
+### 2026-12-28 — Update an application until it is reviewed
+Tool: Claude Code, Node's test runner, PostgreSQL 18 and the desktop app's browser.
+Asked for: By Võ Nguyên Khoa: after a student applies, Apply becomes Update CV with the earlier answers filled in; a shortlisted or rejected application shows that status and cannot be updated.
+Kept: One application per position, its id and submission time, and the CV checks.
+Changed: Contract (`27bb68c`), red tests (`e1b8634`), server (`7827c0a`) and client (`fbd014a`). `PUT /api/applications/:id` is for the owner, while applications are open and before the review. The CV is optional; a replaced file is deleted.
+Rejected: Locking only the button: the server answers 409 `reviewed` too.
+Checked: Server tests 63/63, client tests 12/12, contract 24/24 endpoints, the other gates, and the four states and an update with a new CV in the browser as Student B.
+
+### 2026-12-28 — One interview date, shown on the application form
+Tool: Claude Code, Node's test runner, PostgreSQL 18 and the desktop app's browser.
+Asked for: By Võ Nguyên Khoa: the application form only showed times. Offered one shared date or several dates, Khoa chose one shared date.
+Kept: One interview date per campaign, after applications close, as the course brief says.
+Changed: Contract (`ab204b6`), red tests (`531f935`), server (`045f0e8`), client (`2cd3ace`) and demo data (`af4b7c5`). The Executive sets `interviewDate` in Interview setup; a draft schedule moves with it, generating sets it, and publishing a closing day that reaches it clears it.
+Rejected: Several interview dates, or a date while applications are open, since both go against the brief.
+Checked: Server tests 66/66, client tests, contract 24/24 endpoints and the other gates. In the browser: a refused date, a saved one, the schedule on the new date, the date cleared by a later closing day, and the date on Student B's form.

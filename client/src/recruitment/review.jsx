@@ -1,15 +1,28 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { API, applicationPath, useSession } from './api';
 import { ApplicationFacts } from './applicant';
 import { ActionLink, dateLabel, Empty, Feedback, Field, Form, Page, Panel, Remote, Status, useAction } from './ui';
+import { applicantConflicts, interviewState, sameApplicant } from '../domain/assignments';
 import { downloadCsv, normalize } from '../domain/utils';
 
-function ReviewDetails({ data, update, draft, setDraft }) {
+// The interview as saved in the schedule, so that a resolved conflict shows here too.
+function SavedInterview({ app, schedule }) {
+  const interview = interviewState(app, schedule);
+  if (!interview) return <span className="muted">{app.status === 'shortlisted' ? 'Not scheduled yet' : '—'}</span>;
+  return <><Status value={interview.status} />{interview.time && <><br />{interview.time}</>}
+    {interview.reason && <><br /><span className="muted">{interview.reason}</span></>}</>;
+}
+
+function ReviewDetails({ data, applications, schedule, update, draft, setDraft }) {
   const { request } = useSession();
   const [app, setApp] = useState(data.application);
   const note = draft ?? app.note;
   const action = useAction();
+  const alsoShortlisted = applications.filter((other) =>
+    other.id !== app.id && other.status === 'shortlisted' && sameApplicant(other, app));
+  const conflicts = data.confirmed ? [] : applicantConflicts(app, applications, schedule?.rows ?? []);
+  const names = (list) => list.map((other) => other.position + ' (' + other.id + ')').join(', ');
   function submit(event) {
     event.preventDefault();
     if (note.length > 2000) return action.invalid({ note: 'Use at most 2000 characters.' });
@@ -25,13 +38,22 @@ function ReviewDetails({ data, update, draft, setDraft }) {
   }
   return <>
     <ApplicationFacts app={app} />
+    <p><strong>Interview schedule</strong><br /><SavedInterview app={app} schedule={schedule} /></p>
+    {conflicts.length > 0 ? <p className="state error" id="shortlist-locked" role="status">
+      Shortlisting is locked: {app.name} has a schedule conflict in {names(conflicts)}.{' '}
+      <Link to="/executive/schedule">Resolve it in Interview Scheduling</Link>, then come back to this application.
+    </p> : alsoShortlisted.length > 0 && app.status !== 'rejected' && <p className="state" role="status">
+      {app.name} is also shortlisted for {names(alsoShortlisted)}.
+      This is allowed: each position gets its own interview, and all of them must be at different times.
+    </p>}
     <Form action={action} onSubmit={submit}>
       <Field label="Internal note" as="textarea" value={note} maxLength={2000} name="note"
         disabled={data.confirmed || action.pending} onChange={(event) => setDraft(event.target.value)} />
       {note !== app.note && <p className="muted" role="status">This note is not saved yet.</p>}
       <Feedback action={action} />
       <div className="actions">
-        <button type="submit" value="shortlisted" disabled={data.confirmed || action.pending}>Shortlist Candidate</button>
+        <button type="submit" value="shortlisted" disabled={data.confirmed || action.pending || conflicts.length > 0}
+          aria-describedby={conflicts.length > 0 ? 'shortlist-locked' : undefined}>Shortlist Candidate</button>
         <button type="submit" value="rejected" className="secondary" disabled={data.confirmed || action.pending}>Reject</button>
         <button type="submit" value="note" className="secondary" disabled={data.confirmed || action.pending || note === app.note}>Save note</button>
       </div>
@@ -40,8 +62,26 @@ function ReviewDetails({ data, update, draft, setDraft }) {
 }
 
 const pageSize = 5;
-function ReviewList({ data }) {
+function ReviewList({ data, savedSchedule }) {
+  const { request } = useSession();
   const [applications, setApplications] = useState(data.applications);
+  const [schedule, setSchedule] = useState(savedSchedule);
+  const latest = useRef(0);
+  // Read both again, so that the list follows changes saved in Interview Scheduling. A failed read keeps what is shown.
+  const refresh = useCallback(async () => {
+    const turn = ++latest.current;
+    try {
+      const [list, saved] = await Promise.all([request(API.applications), request(API.schedule)]);
+      if (turn !== latest.current) return;
+      setApplications(list.applications);
+      setSchedule(saved.schedule);
+    } catch { /* The next focus or decision reads again. */ }
+  }, [request]);
+  // Coming back from another tab or window.
+  useEffect(() => {
+    window.addEventListener('focus', refresh);
+    return () => window.removeEventListener('focus', refresh);
+  }, [refresh]);
   const [filters, setFilters] = useState({ search: '', status: '', position: '', sort: 'newest' });
   const [page, setPage] = useState(1);
   const [params] = useSearchParams();
@@ -112,10 +152,11 @@ function ReviewList({ data }) {
         </div>
         {shown.length ? <div className="table-wrap" tabIndex={0} role="region" aria-label="Application review table">
           <table><caption>{filtered.length} matching applications</caption><thead><tr>
-            <th scope="col">Application</th><th scope="col">Position</th><th scope="col">Received</th><th scope="col">Status</th><th scope="col">Action</th>
+            <th scope="col">Application</th><th scope="col">Position</th><th scope="col">Received</th><th scope="col">Status</th><th scope="col">Interview</th><th scope="col">Action</th>
           </tr></thead><tbody>{shown.map((app) => <tr key={app.id}>
             <td><Link to={'?application=' + app.id} aria-current={id === app.id ? 'true' : undefined}>{app.id} · {app.name}</Link></td>
             <td>{app.position}</td><td>{dateLabel(app.submittedAt)}</td><td><Status value={app.status} /></td>
+            <td><SavedInterview app={app} schedule={schedule} /></td>
             <td><Link to={'?application=' + app.id} aria-label={'Review ' + app.id}>Review</Link></td>
           </tr>)}</tbody></table>
         </div> : <Empty>{applications.length ? 'No applications match these filters.' : 'No applications to review.'}</Empty>}
@@ -129,9 +170,12 @@ function ReviewList({ data }) {
         <div className="actions">
           <h2 id="review-detail" ref={drawerTitle} tabIndex={-1}>Review {id}</h2><ActionLink secondary to="/executive/review">Close details</ActionLink>
         </div>
-        <Remote paths={[applicationPath(id)]}>{(details) => <ReviewDetails key={id} data={details}
+        <Remote paths={[applicationPath(id)]}>{(details) => <ReviewDetails key={id} data={details} applications={applications} schedule={schedule}
           draft={drafts[id]} setDraft={(text) => setDrafts((previous) => ({ ...previous, [id]: text }))}
-          update={(updated) => setApplications((previous) => previous.map((app) => app.id === updated.id ? updated : app))}
+          update={(updated) => {
+            setApplications((previous) => previous.map((app) => app.id === updated.id ? updated : app));
+            refresh();
+          }}
         />}</Remote>
       </aside>}
     </div>
@@ -140,6 +184,6 @@ function ReviewList({ data }) {
 
 export function Review() {
   return <Page title="Application Review" label="Executive">
-    <Remote paths={[API.applications]}>{(data) => <ReviewList data={data} />}</Remote>
+    <Remote paths={[API.applications, API.schedule]}>{(data, { schedule }) => <ReviewList data={data} savedSchedule={schedule} />}</Remote>
   </Page>;
 }

@@ -52,7 +52,7 @@ export async function seedWorkflow(server, base, seed, checkOnly, accounts) {
   setup.interviewers.find(person => person.id === 'u-comms').positionIds.push('photo');
   setup.slots.push('10:20', '10:40', '11:00');
   for (const person of setup.interviewers) person.slots = setup.slots;
-  await executive('PUT', '/setup', { ...setup, roomIds: setup.rooms.map(room => room.id) });
+  await executive('PUT', '/setup', { ...setup, interviewDate: '2026-11-24', roomIds: setup.rooms.map(room => room.id) });
 
   const cv = await readFile(new URL('../../server/db/sample-cv.pdf', import.meta.url));
   for (const [id, owner, position, statement] of [

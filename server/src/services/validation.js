@@ -1,4 +1,4 @@
-import { isTime, isDateTime } from './scheduling.js';
+import { isDate, isTime, isDateTime } from './scheduling.js';
 
 export const idValid = (value) => typeof value === 'string' && /^[a-zA-Z0-9_-]{1,64}$/.test(value);
 export const emailValid = (value) => typeof value === 'string' && value.length <= 254 &&
@@ -64,8 +64,12 @@ export function campaignErrors(draft, publish, now = '', keptOpening = null) {
   return errors;
 }
 
-export function setupErrors(body, setup, positions) {
+export function setupErrors(body, setup, positions, closesAt) {
   const errors = {};
+  // Left out, the date stays; null clears it.
+  if (body.interviewDate != null && (!isDate(body.interviewDate) || body.interviewDate <= closesAt.slice(0, 10))) {
+    errors.interviewDate = 'Choose a date after applications close.';
+  }
   if (!durations.includes(body.duration)) errors.duration = 'Choose 15, 20 or 30 minutes.';
   if (!uniqueList(body.slots, 96, isTime) || !body.slots.length) errors.slots = 'Enter 1–96 distinct times in HH:mm format.';
   if (!uniqueList(body.roomIds, setup.rooms.length, (id) => setup.rooms.some((room) => room.id === id)) ||

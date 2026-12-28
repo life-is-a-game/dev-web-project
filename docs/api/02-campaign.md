@@ -165,7 +165,7 @@ Content-Type: application/json
 
 **Roles:** Executive. The body is the one of `PUT /api/campaign/draft`, with every field filled in. It replaces both the draft and the published version.
 
-Publishing also changes the dates of a campaign and reopens a closed one, until the schedule is confirmed. A reopened campaign needs a new opening and closing time. It keeps its applications, so an applicant still cannot apply twice for a position.
+Publishing also changes the dates of a campaign and reopens a closed one, until the schedule is confirmed. A reopened campaign needs a new opening and closing time. It keeps its applications, so an applicant still cannot apply twice for a position. When the new closing day is on or after the interview date of [03-setup.md](03-setup.md), that date is cleared.
 
 **200:** the draft answer.
 
@@ -300,3 +300,4 @@ The errors of `POST /api/campaign/close` are in [05-schedule.md](05-schedule.md)
 - 2026-11-30 — Field and error tables, and 400/401/403 examples.
 - 2026-12-07 — PA#4: the clock comes from `APP_NOW` and is kept in the database. Runs on a fresh seed with no setup requests.
 - 2026-12-28 — `status` added to the public answer. Publishing reopens a closed campaign (409 `closed` removed from publish) and refuses a new opening date before today.
+- 2026-12-28 — Publishing clears an interview date that is not after the new closing day.

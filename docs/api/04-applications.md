@@ -180,6 +180,49 @@ Content-Type: application/json
 
 The `closed` example is in [05-schedule.md](05-schedule.md), after the campaign closes.
 
+## PUT /api/applications/:id
+
+**Roles:** the applicant who owns it. Replaces the answers of an application that has not been reviewed yet, while applications are open. The body is `multipart/form-data` with the fields and limits of `POST /api/applications`, except that `positionId` is ignored and `cv` is optional: without a file the stored CV stays. The id, the position and `submittedAt` do not change.
+
+**200:** `application`, `confirmed` and `interviewsComplete`, as `GET /api/applications/:id`.
+
+**Errors**
+
+| Status | Code | When |
+| --- | --- | --- |
+| 400 | `validation` | A field breaks a limit. |
+| 401 | `sign_in` | No token, or an unknown token. |
+| 403 | `forbidden` | The signed-in role may not call this endpoint, or the application belongs to another applicant. |
+| 404 | `not_found` | There is no application with this id. |
+| 409 | `reviewed` | The application was shortlisted or rejected, so it is read-only. |
+| 409 | `closed` | Applications are closed. Checked after `reviewed` and before the fields. |
+
+Student B changes the statement and the slots of A10 and keeps the CV.
+
+```sh
+curl -i -X PUT http://localhost:3001/api/applications/A10 -H "Authorization: Bearer {{token:studentB}}" -F 'studentId=DEMO-B' -F 'name=Student B' -F 'email=studentb@clubflow.test' -F 'statement=I design posters.' -F 'slots=["09:20"]'
+```
+
+```http
+HTTP/1.1 200 OK
+Content-Type: application/json
+
+{"application": {"id": "A10", "positionId": "design", "statement": "I design posters.", "slots": ["09:20"], "cvName": "cv.pdf", "status": "submitted", …}, "confirmed": false, "interviewsComplete": false}
+```
+
+Student B may not change the application of Student A.
+
+```sh
+curl -i -X PUT http://localhost:3001/api/applications/A01 -H "Authorization: Bearer {{token:studentB}}" -F 'studentId=DEMO-B'
+```
+
+```http
+HTTP/1.1 403 Forbidden
+Content-Type: application/json
+
+{"error": {"code": "forbidden", "message": "You do not have access to this application.", "fields": {}, "details": {}}}
+```
+
 ## GET /api/applications/:id
 
 **Roles:** Executive, the applicant who owns it, the assigned Interviewer. `id` is an application id.
@@ -393,3 +436,4 @@ Content-Type: application/json
 - 2026-11-30 — Field and error tables, and 400/401/403/404 examples.
 - 2026-12-07 — PA#4: the seed gives Student B application A09 (Communications) and an internal note on A01, so the new application is `A10`; Student B's own list added. An Interviewer before confirmation gets 403 `not_confirmed`, since nothing is assigned to them yet (rubric S4). Runs on a fresh seed: the file creates A10 itself before it rejects it.
 - 2026-12-07 — PA#4: the CV is checked by its content (`%PDF-`) and size only, not by its name: a real PDF named `../../index.js` is accepted and stored under a name the server makes up (rubric S5); `cvName` keeps the last part of the sent name, ending in `.pdf`.
+- 2026-12-28 — `PUT /api/applications/:id`: an applicant can change an application until it is reviewed.

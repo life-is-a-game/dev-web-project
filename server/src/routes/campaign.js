@@ -97,9 +97,10 @@ setupRouter.put('/', requireRole('executive'), async (req, res) => {
     locked(state);
     const current = await store.loadSetup(db, state);
     const positions = (await store.publishedCampaign(db, state)).positions;
-    validate(setupErrors(body, current, positions));
+    validate(setupErrors(body, current, positions, state.row.closes_at));
     if (body.duration !== current.duration) await store.dropDraftSchedule(db);
     await store.saveSetup(db, body);
+    if (body.interviewDate !== undefined) await store.setInterviewDate(db, body.interviewDate);
     return { setup: await store.loadSetup(db, await store.loadState(db)), confirmed: state.confirmed };
   });
   res.json(answer);

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { API, useSession } from './api';
 import { ActionLink, dateLabel, Empty, Feedback, Field, Form, Page, Panel, Remote, Status, useAction } from './ui';
+import { freeAssignments } from '../domain/assignments';
 import { downloadCsv } from '../domain/utils';
 
 function endTime(time, duration) {
@@ -15,11 +16,19 @@ function nextDay(dateTime) {
   return date.toISOString().slice(0, 10);
 }
 
-function AssignmentEditor({ row, setup, apply, cancel, action, disabled }) {
+function AssignmentEditor({ row, setup, free, unresolved, apply, cancel, action, disabled }) {
   const [form, setForm] = useState(() => ({
     start: row.start ?? '', interviewerId: row.interviewerId ?? '', roomId: row.roomId ?? '',
   }));
   const change = (key, value) => setForm((previous) => ({ ...previous, [key]: value }));
+  const label = ({ start, interviewerId, roomId }) => [start, setup.interviewers.find((person) => person.id === interviewerId).name,
+    setup.rooms.find((room) => room.id === roomId).name].join(' · ');
+  const chosen = free.findIndex((option) => Object.keys(form).every((key) => option[key] === form[key]));
+  function choose(index) {
+    if (index === '') return;
+    setForm(free[index]);
+    for (const key of Object.keys(form)) action.clear(key);
+  }
   const title = useRef(null);
   useEffect(() => { title.current.focus(); }, []);
   function submit(event) {
@@ -31,8 +40,15 @@ function AssignmentEditor({ row, setup, apply, cancel, action, disabled }) {
   }
   return <Panel>
     <h2 ref={title} tabIndex={-1}>Assign interview · {row.applicationId} · {row.position}</h2>
-    {row.reason && <p>{row.reason}</p>}
+    {unresolved ? <p className="error state" role="alert">{row.applicationId} is still {row.status === 'Conflict' ? 'in Conflict' : row.status}. {row.reason}</p> :
+      row.reason && <p>{row.reason}</p>}
     <Form action={action} onSubmit={submit}>
+      {free.length ? <Field as="select" label="Free combinations" value={chosen < 0 ? '' : chosen}
+        onChange={(event) => choose(event.target.value)}>
+        <option value="">Choose one to fill the fields below</option>
+        {free.map((option, index) => <option value={index} key={label(option)}>{label(option)}</option>)}
+      </Field> : <p className="state">No free combination fits this application. Move another interview first, or change the
+        interview setup and regenerate the schedule.</p>}
       <div className="grid">
         <Field as="select" label="Assignment start" value={form.start} name="start"
           onChange={(event) => change('start', event.target.value)}>
@@ -50,7 +66,7 @@ function AssignmentEditor({ row, setup, apply, cancel, action, disabled }) {
           {setup.rooms.filter((room) => room.selected).map((room) => <option value={room.id} key={room.id}>{room.name}</option>)}
         </Field>
       </div>
-      <Feedback action={action} />
+      <Feedback action={{ error: action.error }} />
       <div className="actions">
         <button type="submit" disabled={disabled}>Apply assignment</button>
         <button type="button" className="secondary" disabled={action.pending} onClick={cancel}>Cancel edit</button>
@@ -73,13 +89,21 @@ function ScheduleEditor({ data, campaign, accepting: initiallyAccepting, applica
   const [form, setForm] = useState(schedule ? {
     date: schedule.date, start: schedule.start, end: schedule.end, duration: schedule.duration,
   } : {
-    date: nextDay(campaign.closesAt), start: setup.slots[0] ?? '',
+    date: setup.interviewDate ?? nextDay(campaign.closesAt), start: setup.slots[0] ?? '',
     end: setup.slots.length ? endTime(setup.slots.at(-1), setup.duration) : '', duration: setup.duration,
   });
   const [editing, setEditing] = useState(null);
+  const [unresolved, setUnresolved] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const action = useAction();
   const rowAction = useAction();
+  // Unsaved edits exist only on this page: ask before a reload or a closed tab drops them.
+  useEffect(() => {
+    if (!edited) return;
+    const warn = (event) => event.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [edited]);
   const rows = schedule?.rows ?? [];
   const confirmed = schedule?.status === 'confirmed';
   const stale = [action.error, rowAction.error].some((error) =>
@@ -122,6 +146,10 @@ function ScheduleEditor({ data, campaign, accepting: initiallyAccepting, applica
       setConfirming(false);
     }, 'Interview draft generated.');
   }
+  function openEditor(id) {
+    setUnresolved(false);
+    setEditing(id);
+  }
   function assign(id, body) {
     if (disabled) return;
     rowAction.run(async () => {
@@ -129,7 +157,10 @@ function ScheduleEditor({ data, campaign, accepting: initiallyAccepting, applica
       const value = await scheduleRequest('check', { rows: changed }, { includeETag: false });
       setSchedule(value.schedule);
       setEdited(true);
-      setEditing(null);
+      // Keep the editor open while the new assignment is not valid, so that it does not look resolved.
+      const valid = value.schedule.rows.find((row) => row.applicationId === id).status === 'Proposed';
+      setUnresolved(!valid);
+      if (valid) setEditing(null);
     }, id + ' checked. Save Changes to keep it.');
   }
   async function store() {
@@ -207,15 +238,17 @@ function ScheduleEditor({ data, campaign, accepting: initiallyAccepting, applica
           <td>{interviewerName(row.interviewerId)}</td><td>{roomName(row.roomId)}</td>
           <td><Status value={confirmed ? 'Confirmed' : row.status} />
             {row.reason && <p>{row.reason}</p>}</td>
-          {!confirmed && <td><button type="button" className="secondary" disabled={disabled} onClick={() => setEditing(row.applicationId)}>
+          {!confirmed && <td><button type="button" className="secondary" disabled={disabled} onClick={() => openEditor(row.applicationId)}>
             {row.status === 'Conflict' ? 'Resolve' : row.status === 'Unassigned' ? '+ Assign Slot' : 'Edit'}
           </button></td>}
         </tr>)}</tbody></table>
       </div>
     </Panel>}
-    <Feedback action={{ error: editRow ? null : rowAction.error, message: edited ? rowAction.message : '' }} />
+    <Feedback action={{ error: editRow ? null : rowAction.error, message: edited && !unresolved ? rowAction.message : '' }} />
     {editRow && !confirmed && <AssignmentEditor key={editing} row={editRow} setup={setup} action={rowAction}
+      free={freeAssignments(editing, schedule, setup, applications)} unresolved={unresolved}
       apply={assign} cancel={() => setEditing(null)} disabled={disabled} />}
+    {edited && <p className="state">Your changes are not saved yet. Leaving this page discards them.</p>}
     {schedule && <div className="actions">
       <button type="button" className="secondary" disabled={!rows.length} onClick={exportSchedule}>Export schedule CSV</button>
       <button type="button" className="secondary" disabled={disabled} onClick={save}>Save Changes</button>

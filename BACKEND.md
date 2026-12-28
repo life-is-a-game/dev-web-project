@@ -55,7 +55,7 @@ No person is both an applicant and an interviewer. A03–A08 belong to Students 
 | Table | Main fields | Links |
 | --- | --- | --- |
 | `users` | `id`, `email` (unique), `name`, `role` (`executive`, `applicant`, `interviewer`), `password_hash` (bcrypt) | — |
-| `campaigns` | `id` (`fall26`), the published `name`, `club`, `description`, `instructions`, `opens_at`, `closes_at`; `draft` (the Executive's unpublished copy, JSON); `closed`; `duration`, `slots` (the club's slots); `clock` (from `APP_NOW`); `interviews_complete` | — |
+| `campaigns` | `id` (`fall26`), the published `name`, `club`, `description`, `instructions`, `opens_at`, `closes_at`; `draft` (the Executive's unpublished copy, JSON); `closed`; `duration`, `slots` (the club's slots), `interview_date` (null until announced); `clock` (from `APP_NOW`); `interviews_complete` | — |
 | `departments` | `id`, `name`, `sort` | → `campaigns` |
 | `positions` | `id`, `title`, `quota`, `description`, `requirements`, `sort` | → `campaigns`, → `departments` |
 | `interviewers` | `user_id`, `slots` (availability), `sort` | → `users` |
@@ -1566,6 +1566,8 @@ No post of the product owners is cited: where the brief and the rubric leave roo
 
 - Closing applications early (`POST /api/campaign/close`) and marking the interviews complete (`POST /api/schedule/complete`) are Executive actions, so that the walk does not depend on the day it is run; the server's clock starts at `APP_NOW`.
 - A closed campaign can be published again with new dates until the schedule is confirmed, to recruit more people. It is the same campaign, so its applications stay. A new opening date must be today or later by the server's clock.
+- An applicant can update an application (`PUT /api/applications/:id`) while applications are open and it is not reviewed yet. Without a new file the stored CV stays; a replaced CV is deleted. Tests: `application-update.test.js`.
+- The campaign has one interview date, as the brief says. The Executive announces it in Interview setup and the application form shows it beside the slots. Generating a schedule sets it too, and publishing a later closing day clears a date it reaches. Tests: `interview-date.test.js`.
 - An assessment can be submitted only after the Executive marks the interview round complete.
 - A CV is checked by its content and size, not its name (rubric S5); the name sent is kept for display only.
 - An Interviewer asking for an application before confirmation gets 403 `not_confirmed`, since nothing is assigned to them yet.
