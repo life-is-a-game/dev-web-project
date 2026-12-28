@@ -70,7 +70,7 @@ test('R2 an application while the campaign is not open gets 409 closed, before t
   assert.equal(closed.status, 409);
   assert.equal(closed.json.error.code, 'closed');
   assert.deepEqual(await stored(), start);
-  assert.equal((await publishWith({ opensAt: '2026-11-16T09:00' })).status, 200);
+  assert.equal((await publishWith({ opensAt: '2026-11-18T09:00' })).status, 200);
   assert.equal((await api.call('GET', '/api/campaign')).json.accepting, true);
 });
 
