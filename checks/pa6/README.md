@@ -27,9 +27,29 @@ node checks/pa6/demo.mjs
 
 The launcher uses 127.0.0.1:3001 for Express and the built client, and a fresh local PostgreSQL cluster on 55476. The clock starts at 2026-11-18 09:00. Each run uses new credentials, sample CVs and a disposable database. Leave the terminal open. Close the four browser windows after the rehearsal, then use Ctrl+C to stop and discard the run. A new launch starts from the seed. Chrome's temporary profiles live under the printed path in ignored `tmp/`. Use only the synthetic accounts.
 
+### Explore one shared campaign
+
+Run `node checks/pa6/demo.mjs` from the repository root. Chrome signs in four [demo accounts](../../FRONTEND.md#demo-accounts) in separate temporary profiles. Each profile receives a single-use link valid for one minute. The launcher uses the regular login API. The four windows share one campaign on port 3001. Reload a page after another account saves changes.
+
+| Window | Starting point | Try this |
+| --- | --- | --- |
+| Club Executive | Application review | Review A11 and A12. Interview setup remains editable until confirmation. |
+| Student B | My applications | Compare A09 Rejected, A10 Shortlisted and A11 Submitted. Apply for Photography from the campaign page before closing if desired. |
+| Mai An | Interviewer home | Open Assigned interviews after confirmation. A10 is a Content interview. |
+| Lan Chi | Interviewer home | Open Assigned interviews after confirmation. A07 is a Design interview, as is A11 if shortlisted. |
+
+1. Open Interview Scheduling to see the 09:00 conflict for A01/A02, three proposed assignments and unassigned A04. Confirmation is blocked. Interviewers cannot see CVs yet.
+2. In Application review, shortlist A11 and reject A12. Review any extra applications too. On Interview Scheduling, click **Approve & Confirm Schedule**, then **Close applications now**. Choose **Regenerate schedule**, check the assignments and choose **Approve & Confirm Schedule** followed by **Confirm schedule**. Reload Assigned interviews in both profiles.
+3. In Final Results, click **Mark interviews complete**. The demo uses the assigned interviewers and the normal API to populate examples for A01–A04 only if still scheduled. Reload Final Results after the terminal prints `Sample results ready`. A01 needs a decision, A02 has a private draft, A03 has a published Pass and A04 a published Fail. These example assessments and publications are final for this run.
+4. Assess A10 as Mai An and A11 as Lan Chi. A07 remains available for another assessment. Reload Final Results, save the two decisions and publish them separately. Student B can reload Notifications and My applications to see each published result.
+
+Use `--manual` to skip opening Chrome and sign in yourself, or `--check` for a disposable automated API and sign-in check. The original course walkthrough below uses the unmodified course data.
+
 ### Five-minute walk
 
-Sign in once per window using [demo accounts](../../FRONTEND.md#demo-accounts). Use exec, studentB, int-content and int-comms. Reload each window after the last login. Keep [the sample PDF](../../server/db/sample-cv.pdf) ready. Show the entire screen.
+Start with `node checks/pa6/demo.mjs --seed original` to create A10 and A11 live.
+
+The launcher signs in all four accounts. Check each window after reloading. Keep [the sample PDF](../../server/db/sample-cv.pdf) ready. Show the entire screen.
 
 | Target | Action and expected output |
 | --- | --- |

@@ -384,3 +384,38 @@ Asked for: One local branch holding both the PA#6 demo launcher and the P1 fix, 
 Kept: The history up to `fed9874`. The five P1 commits with their author and author dates of 27 December, cherry-picked from the ClubFlow repository: `a5a9c0b` is `ead527c` here, `fa6df93` is `8135590`, `f26ee03` is `a6f9a77`, `cacbd2a` is `59e44c0`, `043afc1` is `3d29ec6`.
 Changed: `brief.md` and `AI-LOG.md` conflicted; the P1 sections were added after the existing PA#5 and PA#6 text.
 Rejected: Merging `main` at `89c68fd`, where the same five commits carry the date 7 December. Checked: `git diff 89c68fd 3d29ec6 -- server client docs mock tools` is empty.
+
+### 2026-12-28 — Role-specific practice data
+Tool: Codex, Node.js and PostgreSQL.
+Asked for: Two examples per role, including interviews waiting for review.
+Kept: The original seed, API, client and the running rehearsal on port 3001.
+Changed: Added optional review and interview scenarios to the PA6 launcher. Both passed `--check` with isolated databases, including the draft conflict, four pending interview CVs, two pending decisions and two published results.
+Rejected: Resetting the active database or showing interviewers a draft before confirmation.
+
+### 2026-12-28 — One demo on port 3001
+Tool: Codex, Node.js and the ClubFlow API.
+Asked for: Start with data for Executive, Interviewer and Applicant on port 3001.
+Kept: The confirmation lock and the original course walkthrough with `--seed original`.
+Changed: The launcher defaults to the interview scenario. Checked that the active demo still matched the original seed, populated it through the API, compared the data on both ports and stopped the extra instance.
+Rejected: Mixing unreviewed CVs with a confirmed schedule in a single campaign.
+
+### 2026-12-28 — Practice screening and confirmation
+Tool: Codex, Node.js and the ClubFlow API.
+Asked for: Switch the running demo on port 3001 to the review scenario.
+Kept: The default interview scenario and the screening lock after confirmation.
+Changed: The review check now exercises blocked confirmation, shortlisting A10, rejecting A11, regenerating and confirming the schedule, and the subsequent screening lock. Started a fresh review session and verified both applications remained pending.
+Rejected: Consuming the pending actions in the interactive session.
+
+### 2026-12-28 — Seven starting points for role testing
+Tool: Codex, Node.js, PostgreSQL and Playwright with Chrome.
+Asked for: Exercise earlier, intermediate and final recruitment states for each role in one demo.
+Kept: One campaign per scenario, the course seed, real API, access checks and confirmation locks.
+Changed: The launcher now serves seven independent examples on port 3001. Added a demo-only selector and fixed it to retain the current screen. Checked all seven stages in four browser contexts, including the hidden A11 decision and the two published results. The API check, lint, format check and seven client tests passed.
+Rejected: Exposing a decision before publication or allowing interview assessments during CV screening.
+
+### 2026-12-28 — One shared campaign and four automatic sign-ins
+Tool: Codex, Node.js, PostgreSQL and Playwright with Chrome.
+Asked for: Use individual applications as workflow examples and open four signed-in demo windows.
+Kept: The course seed, production code, real login endpoint, role permissions and confirmation rules.
+Changed: Removed the stage menu. Added mixed screening and schedule states, an open Photography position and sample assessments and results for scheduled A01–A04 after completion. Verified four independent sessions after reload, live A13 submission, confirmation blocking and two published results for Student B. Both demo checks, lint, format and seven client tests passed.
+Rejected: Sharing a browser profile or pre-publishing Student B's outcomes.

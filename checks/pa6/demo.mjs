@@ -6,22 +6,33 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:
 import { createServer } from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
+import { seedWorkflow } from './workflows.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
-const checkOnly = process.argv.includes('--check');
+const { values: { check: checkOnly, manual, seed } } = parseArgs({
+  options: { check: { type: 'boolean' }, manual: { type: 'boolean' }, seed: { type: 'string', default: 'demo' } },
+});
+const base = 'http://127.0.0.1:3001';
 const chrome = [process.env.PROGRAMFILES, process.env.LOCALAPPDATA, process.env['PROGRAMFILES(X86)']]
   .filter(Boolean)
   .map(dir => path.join(dir, 'Google/Chrome/Application/chrome.exe'))
   .find(file => existsSync(file));
 
 const browserEnv = { ...process.env };
-function openProfiles() {
-  const roles = ['executive', 'studentB', 'content', 'comms'];
+const screens = {
+  'u-exec': 'executive/review',
+  'u-studentb': 'applicant/applications',
+  'u-content': 'interviewer',
+  'u-comms': 'interviewer',
+};
+
+function openProfiles(tickets) {
   const profiles = mkdtempSync(path.join(root, 'tmp', 'chrome-'));
-  for (const role of roles) {
+  for (const [url, { user }] of tickets) {
     const child = spawn(chrome, [
-      '--user-data-dir=' + path.join(profiles, role), '--no-first-run', '--no-default-browser-check',
-      '--new-window', 'http://127.0.0.1:3001/#/login',
+      '--user-data-dir=' + path.join(profiles, user.id), '--no-first-run', '--no-default-browser-check',
+      '--new-window', base + url,
     ], { detached: true, stdio: 'ignore', env: browserEnv });
     child.unref();
   }
@@ -29,8 +40,9 @@ function openProfiles() {
 }
 
 async function run() {
+  if (!['demo', 'original'].includes(seed)) throw new Error('Use the default demo or --seed original.');
   if (!existsSync(path.join(root, 'client/dist/index.html'))) throw new Error('Build the client first.');
-  if (!checkOnly && !chrome) throw new Error('Install Chrome or use the manual setup in HARNESS.md.');
+  if (!checkOnly && !manual && !chrome) throw new Error('Install Chrome or use --manual.');
   const server = createServer();
   server.listen(3001, '127.0.0.1');
   await once(server, 'listening');
@@ -57,17 +69,42 @@ async function run() {
     const { runSeed } = await import('../../server/src/db/seed.js');
     const { createApp } = await import('../../server/src/app.js');
     await runSeed();
-    server.on('request', createApp());
-    const base = 'http://127.0.0.1:3001';
+    const app = createApp();
+    const tickets = new Map();
+    server.on('request', (req, res) => {
+      // Each new profile can collect its login once. No password or JWT in Chrome's command line.
+      const session = tickets.get(req.url);
+      if (!session || req.method !== 'GET') return app(req, res);
+      tickets.delete(req.url);
+      console.log('Opening', session.user.name, 'at', screens[session.user.id]);
+      const value = JSON.stringify(JSON.stringify(session)).replaceAll('<', '\\u003c');
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store',
+        'Referrer-Policy': 'no-referrer' });
+      res.end(`<!doctype html><script>
+        localStorage.setItem('clubflow-pa3-session', ${value});
+        location.replace('/#/${screens[session.user.id]}');
+      </script>`);
+    });
     const home = await fetch(base);
     const campaign = await fetch(base + '/api/campaign');
     if (!home.ok || !(await home.text()).includes('id="root"') || !(await campaign.json()).accepting) {
       throw new Error('Check the build and campaign seed.');
     }
-    console.log('Ready at', base, 'with a fresh campaign.');
+    const sessions = await seedWorkflow(server, base, seed, checkOnly, Object.keys(screens));
+    if (!manual || checkOnly) {
+      for (const session of sessions) tickets.set('/' + randomBytes(24).toString('hex'), session);
+      setTimeout(() => tickets.clear(), 60000).unref();
+    }
+    if (checkOnly) {
+      for (const [url, { user }] of tickets) {
+        const page = await (await fetch(base + url)).text();
+        if (!page.includes('/#/' + screens[user.id]) || tickets.has(url)) throw new Error('Demo sign-in failed.');
+      }
+    }
+    console.log('Ready at', base, 'with', seed, 'data.');
     if (!checkOnly) {
-      openProfiles();
-      console.log('Sign in once per window. Press Ctrl+C here to stop and discard this rehearsal.');
+      if (!manual) openProfiles(tickets);
+      console.log('Press Ctrl+C here to stop and discard this rehearsal.');
       await new Promise(resolve => {
         process.once('SIGINT', resolve);
         process.once('SIGTERM', resolve);
