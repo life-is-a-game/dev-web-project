@@ -466,3 +466,11 @@ Kept: One application per position, its id and submission time, and the CV check
 Changed: Contract (`27bb68c`), red tests (`e1b8634`), server (`7827c0a`) and client (`fbd014a`). `PUT /api/applications/:id` is for the owner, while applications are open and before the review. The CV is optional; a replaced file is deleted.
 Rejected: Locking only the button: the server answers 409 `reviewed` too.
 Checked: Server tests 63/63, client tests 12/12, contract 24/24 endpoints, the other gates, and the four states and an update with a new CV in the browser as Student B.
+
+### 2026-12-28 — One interview date, shown on the application form
+Tool: Claude Code, Node's test runner, PostgreSQL 18 and the desktop app's browser.
+Asked for: By Võ Nguyên Khoa: the application form only showed times. Offered one shared date or several dates, Khoa chose one shared date.
+Kept: One interview date per campaign, after applications close, as the course brief says.
+Changed: Contract (`ab204b6`), red tests (`531f935`), server (`045f0e8`), client (`2cd3ace`) and demo data (`af4b7c5`). The Executive sets `interviewDate` in Interview setup; a draft schedule moves with it, generating sets it, and publishing a closing day that reaches it clears it.
+Rejected: Several interview dates, or a date while applications are open, since both go against the brief.
+Checked: Server tests 66/66, client tests, contract 24/24 endpoints and the other gates. In the browser: a refused date, a saved one, the schedule on the new date, the date cleared by a later closing day, and the date on Student B's form.
