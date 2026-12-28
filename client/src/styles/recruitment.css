@@ -1,5 +1,6 @@
 *, *::before, *::after { box-sizing: border-box; }
 body { margin: 0; line-height: 1.55; }
+#root { display: flex; flex-direction: column; min-height: 100dvh; }
 a { color: var(--green); text-underline-offset: .18em; }
 button, input, select, textarea { font: inherit; }
 button, .button {
@@ -15,12 +16,13 @@ button:disabled { opacity: .62; cursor: default; }
 .skip { position: absolute; left: 1rem; top: .5rem; transform: translateY(-160%); z-index: 3; }
 .skip:focus { transform: none; }
 .site-header { background: #fff; border-bottom: 1px solid var(--line); }
-.header-inner { max-width: 90rem; margin: auto; padding: .65rem clamp(.8rem, 3vw, 2rem); display: flex;
+.header-inner { padding: .65rem clamp(.8rem, 3vw, 2rem); display: flex;
   flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .4rem .7rem; }
 .brand { font-size: 1.15rem; font-weight: 800; text-decoration: none; display: inline-flex; align-items: center; min-height: 44px; gap: .55rem; }
 .brand-symbol { color: white; background: var(--green); border-radius: 8px; padding: .35rem .44rem; font-size: .8rem; }
 .home-link { display: inline-flex; min-height: 44px; align-items: center; font-size: .9rem; }
-.workspace { width: min(100%, 90rem); margin: auto; display: grid; grid-template-columns: minmax(0, 1fr); }
+.workspace { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr); }
+.workspace:has(.sidebar) { grid-template-rows: auto 1fr; }
 .sidebar { background: var(--tint); padding: .5rem .8rem; border-bottom: 1px solid var(--line); }
 .sidebar nav { display: flex; flex-wrap: wrap; gap: .15rem .4rem; }
 .sidebar nav a { display: flex; align-items: center; padding: .35rem .55rem; min-height: 44px; border-radius: 6px; font-size: .91rem; text-decoration: none; }
@@ -29,7 +31,7 @@ button:disabled { opacity: .62; cursor: default; }
 main { min-width: 0; padding: clamp(.8rem, 3.5vw, 2.5rem); padding-bottom: 3rem; }
 main:focus, h2[tabindex]:focus { outline: none; }
 @media (min-width: 1024px) {
-  .workspace:has(.sidebar) { grid-template-columns: 14rem minmax(0, 1fr); }
+  .workspace:has(.sidebar) { grid-template: 1fr / 14rem minmax(0, 1fr); }
   .sidebar { border-right: 1px solid var(--line); border-bottom: 0; padding: 1.8rem 1rem; }
   .sidebar nav { display: grid; }
   .sidebar nav .page-label { display: block; padding: .3rem .55rem; }
@@ -46,7 +48,10 @@ p { margin: .35rem 0 .75rem; }
 .campaign-overview { background: #edf3ec; margin-bottom: 1.4rem; }
 .cards, .grid { display: grid; gap: .9rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); }
 .stack { display: grid; gap: .9rem; }
-.narrow { max-width: 28rem; }
+.home-cards { display: flex; flex-wrap: wrap; gap: 1.25rem; }
+.home-cards > .panel { flex: 1 1 max(30%, 18rem); padding: clamp(1rem, 2vw, 2rem); }
+main:has(> .login-panel) { width: 100%; max-width: 43rem; margin: auto; padding-block: clamp(1rem, 4vh, 2.5rem); }
+main:has(> .login-panel) .page-head { text-align: center; }
 .position + .position { margin-top: 1rem; border-top: 1px solid var(--line); padding-top: 1rem; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem .65rem; }
 .facts { display: flex; flex-wrap: wrap; gap: .45rem 1.4rem; margin: .8rem 0 1rem; }
