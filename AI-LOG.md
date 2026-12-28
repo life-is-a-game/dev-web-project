@@ -458,3 +458,11 @@ Kept: The server and the contract. Apply checks an edit and Save Changes stores 
 Changed: Application review shows the saved interview of each shortlisted application and reads it again after a decision and when the window gets the focus (red test `7e60210`, `ec83732`).
 Rejected: Saving on Apply, since the brief keeps Save Changes as a separate step.
 Checked: Client tests 12/12, server tests 58/58, the other gates. In the demo, the API returned 09:00 for A01 after a check and 09:20 after a save, and the open review list went from Conflict to Proposed on focus.
+
+### 2026-12-28 — Update an application until it is reviewed
+Tool: Claude Code, Node's test runner, PostgreSQL 18 and the desktop app's browser.
+Asked for: By Võ Nguyên Khoa: after a student applies, Apply becomes Update CV with the earlier answers filled in; a shortlisted or rejected application shows that status and cannot be updated.
+Kept: One application per position, its id and submission time, and the CV checks.
+Changed: Contract (`27bb68c`), red tests (`e1b8634`), server (`7827c0a`) and client (`fbd014a`). `PUT /api/applications/:id` is for the owner, while applications are open and before the review. The CV is optional; a replaced file is deleted.
+Rejected: Locking only the button: the server answers 409 `reviewed` too.
+Checked: Server tests 63/63, client tests 12/12, contract 24/24 endpoints, the other gates, and the four states and an update with a new CV in the browser as Student B.
