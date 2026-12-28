@@ -6,7 +6,7 @@ export const campaignId = 'fall26';
 
 const stateColumns = 'SELECT c.id, c.name, c.club, c.description, c.instructions, c.opens_at, c.closes_at, c.draft, c.closed, c.duration, c.slots, c.clock, c.interviews_complete, s.status AS schedule_status FROM campaigns c LEFT JOIN schedules s ON s.campaign_id = c.id WHERE c.id = $1';
 
-// The campaign row with `confirmed`, `accepting` and `now`. `lock` holds the row until the transaction ends,
+// The campaign row with `confirmed`, `status`, `accepting` and `now`. `lock` holds the row until the transaction ends,
 // so two requests that change the state run one after the other.
 export async function loadState(db = pool, { lock = false } = {}) {
   if (lock) await db.query('SELECT id FROM campaigns WHERE id = $1 FOR UPDATE', [campaignId]);
@@ -14,14 +14,17 @@ export async function loadState(db = pool, { lock = false } = {}) {
   const row = rows[0];
   if (!row) return null;
   const now = row.clock;
+  let status = 'open';
+  if (row.closed || now >= row.closes_at) status = 'closed';
+  else if (now < row.opens_at) status = 'upcoming';
   return {
     row,
     now,
-    closed: row.closed,
+    status,
     confirmed: row.schedule_status === 'confirmed',
     hasSchedule: Boolean(row.schedule_status),
     interviewsComplete: row.interviews_complete,
-    accepting: !row.closed && row.opens_at <= now && now < row.closes_at,
+    accepting: status === 'open',
   };
 }
 
@@ -62,9 +65,9 @@ export async function positionsWithApplications(db) {
   return rows.map((row) => row.position_id);
 }
 
-// Replaces the published version with `draft`, which has passed every check.
+// Replaces the published version with `draft`, which has passed every check, and reopens a closed campaign.
 export async function publish(db, draft) {
-  await db.query('UPDATE campaigns SET name = $2, club = $3, description = $4, instructions = $5, opens_at = $6, closes_at = $7, draft = $8 WHERE id = $1',
+  await db.query('UPDATE campaigns SET name = $2, club = $3, description = $4, instructions = $5, opens_at = $6, closes_at = $7, draft = $8, closed = false WHERE id = $1',
     [campaignId, draft.name, draft.club, draft.description, draft.instructions, draft.opensAt, draft.closesAt, JSON.stringify(draft)]);
   const kept = draft.positions.map((position) => position.id);
   await db.query('DELETE FROM interviewer_positions WHERE campaign_id = $1 AND NOT (position_id = ANY($2))', [campaignId, kept]);

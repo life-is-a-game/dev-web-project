@@ -24,7 +24,7 @@ const draftFrom = (body) => {
 campaignRouter.get('/', async (req, res) => {
   const state = await store.loadState();
   if (!state) missing();
-  res.json({ campaign: await store.publishedCampaign(pool, state), accepting: state.accepting });
+  res.json({ campaign: await store.publishedCampaign(pool, state), accepting: state.accepting, status: state.status });
 });
 
 // Every other campaign path is authenticated in routes/index.js and is for the Executive only.
@@ -53,8 +53,9 @@ campaignRouter.post('/publish', async (req, res) => {
   const answer = await transaction(async (db) => {
     const state = await store.loadState(db, { lock: true });
     locked(state);
-    if (state.closed) fail(409, 'closed', 'Applications are closed.');
-    validate(campaignErrors(body, true, state.now));
+    // A campaign that is not closed may keep its opening date; a new or reopened one starts today or later.
+    const keptOpening = state.status === 'closed' ? null : state.row.opens_at;
+    validate(campaignErrors(body, true, state.now, keptOpening));
     const used = await store.positionsWithApplications(db);
     if (used.some((id) => !body.positions.some((position) => position.id === id))) {
       validate({ positions: 'Keep positions that already have applications.' });

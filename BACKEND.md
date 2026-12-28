@@ -73,7 +73,7 @@ Each check below starts from a fresh `npm run seed` and `npm start`; where it ne
 
 | Id | Enforced in | Tests that prove it | Check |
 | --- | --- | --- | --- |
-| R1 | `server/src/routes/campaign.js`, `server/src/services/validation.js` | `campaign-setup.test.js`: `R1 publish with an empty name, closing before opening and a quota of 0 answers 400 per field and changes nothing`; `R1 publish refuses a window already past, a position without a department and empty lists, each on its own field`; `R1 publish refuses to remove a position that has applications, and allows removing one that has none` | [R1](#r1--a-campaign-publishes-only-when-it-is-complete) |
+| R1 | `server/src/routes/campaign.js`, `server/src/services/validation.js` | `campaign-setup.test.js`: `R1 publish with an empty name, closing before opening and a quota of 0 answers 400 per field and changes nothing`; `R1 publish refuses a window already past, a position without a department and empty lists, each on its own field`; `R1 publish refuses to remove a position that has applications, and allows removing one that has none`; `R1 publish checks a new opening date against today, and an open campaign can change its closing date only`; `R1 a closed campaign is published again with new dates, keeps its applications and takes new ones` | [R1](#r1--a-campaign-publishes-only-when-it-is-complete) |
 | R2 | `server/src/routes/applications.js` | `applications.test.js`: `R2 an application breaking a field rule gets 400 per field and nothing is stored; a valid one gets 201`; `R2 an application while the campaign is not open gets 409 closed, before the fields, and nothing is stored`; `R2 only an Applicant may apply, and the owner comes from the token, not the form` | [R2](#r2--an-application-is-checked-before-it-is-stored) |
 | R3 | `server/src/routes/applications.js`, the unique key of `applications` in `server/db/schema.sql` | `applications.test.js`: `R3 applying twice for one position gets 409 duplicate with the existing id, also when two requests race` | [R3](#r3--one-application-per-position) |
 | R4 | `server/src/routes/applications.js`, `server/src/db/applications.js` | `schedule.test.js`: `R4 a review changes only the application in the path, even when the body names another`; `R4 a review with a wrong status, a long note or an unknown id is refused and changes nothing` | [R4](#r4--a-decision-changes-one-application) |
@@ -118,7 +118,7 @@ GET /api/campaign
 HTTP/1.1 200 OK
 Content-Type: application/json
 
-{"campaign": {"id": "fall26", "name": "Fall 2026 Recruitment", "club": "Student Activities Board", "description": "Join the team behind campus events and stories.", "opensAt": "2026-11-16T09:00", "closesAt": "2026-11-23T17:00", "instructions": "Choose a position, upload your CV and share your availability.", "departments": [{"id": "media", "name": "Media & Outreach"}, {"id": "creative", "name": "Creative Studio"}], "positions": [{"id": "content", "departmentId": "media", "title": "Content", "quota": 3, "description": "Write stories for the campus community.", "requirements": "A writing sample."}, {"id": "comms", "departmentId": "media", "title": "Communications", "quota": 2, "description": "Coordinate campaign announcements.", "requirements": "Clear written communication."}, {"id": "design", "departmentId": "creative", "title": "Design", "quota": 1, "description": "Prepare posters and social media visuals.", "requirements": "Two or three sample designs."}]}, "accepting": true}
+{"campaign": {"id": "fall26", "name": "Fall 2026 Recruitment", "club": "Student Activities Board", "description": "Join the team behind campus events and stories.", "opensAt": "2026-11-16T09:00", "closesAt": "2026-11-23T17:00", "instructions": "Choose a position, upload your CV and share your availability.", "departments": [{"id": "media", "name": "Media & Outreach"}, {"id": "creative", "name": "Creative Studio"}], "positions": [{"id": "content", "departmentId": "media", "title": "Content", "quota": 3, "description": "Write stories for the campus community.", "requirements": "A writing sample."}, {"id": "comms", "departmentId": "media", "title": "Communications", "quota": 2, "description": "Coordinate campaign announcements.", "requirements": "Clear written communication."}, {"id": "design", "departmentId": "creative", "title": "Design", "quota": 1, "description": "Prepare posters and social media visuals.", "requirements": "Two or three sample designs."}]}, "accepting": true, "status": "open"}
 ```
 
 ### R2 — An application is checked before it is stored
@@ -1107,7 +1107,7 @@ Origin: http://attacker.example
 HTTP/1.1 200 OK
 Content-Type: application/json
 
-{"campaign": {"id": "fall26", …}, "accepting": true}
+{"campaign": {"id": "fall26", …}, "accepting": true, "status": "open"}
 ```
 
 ```http
@@ -1565,6 +1565,7 @@ The front end keeps the token and the user in **`localStorage`** under the key `
 No post of the product owners is cited: where the brief and the rubric leave room, the choices below are the team's.
 
 - Closing applications early (`POST /api/campaign/close`) and marking the interviews complete (`POST /api/schedule/complete`) are Executive actions, so that the walk does not depend on the day it is run; the server's clock starts at `APP_NOW`.
+- A closed campaign can be published again with new dates until the schedule is confirmed, to recruit more people. It is the same campaign, so its applications stay. A new opening date must be today or later by the server's clock.
 - An assessment can be submitted only after the Executive marks the interview round complete.
 - A CV is checked by its content and size, not its name (rubric S5); the name sent is kept for display only.
 - An Interviewer asking for an application before confirmation gets 403 `not_confirmed`, since nothing is assigned to them yet.

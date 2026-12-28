@@ -9,7 +9,7 @@ export const uniqueList = (value, limit, test) => Array.isArray(value) && value.
   new Set(value).size === value.length && value.every(test);
 export const durations = [15, 20, 30];
 
-export function campaignErrors(draft, publish, now = '') {
+export function campaignErrors(draft, publish, now = '', keptOpening = null) {
   const errors = {};
   function field(key, value, max) {
     if (publish && value === '') errors[key] = 'Required.';
@@ -21,7 +21,12 @@ export function campaignErrors(draft, publish, now = '') {
   for (const key of ['opensAt', 'closesAt']) {
     if (!isDateTime(draft[key]) && (publish || draft[key] !== '')) errors[key] = 'Enter a valid date and time.';
   }
-  if (publish && !errors.opensAt && !errors.closesAt && draft.closesAt <= draft.opensAt) {
+  const today = now.slice(0, 10);
+  const datesValid = !errors.opensAt && !errors.closesAt;
+  if (publish && !errors.opensAt && draft.opensAt !== keptOpening && draft.opensAt.slice(0, 10) < today) {
+    errors.opensAt = 'Opening must be today, ' + today + ', or later.';
+  }
+  if (publish && datesValid && draft.closesAt <= draft.opensAt) {
     errors.closesAt = 'Closing must be after opening.';
   } else if (publish && !errors.closesAt && draft.closesAt <= now) {
     errors.closesAt = 'Closing must be later than the current time, ' + now.replace('T', ' ') + '.';
