@@ -48,6 +48,7 @@ For schedule examples, the contract checker replaces `{{schedule-etag}}` with th
 | GET | `/api/applications` | Executive, Applicant, Interviewer | [04-applications.md](04-applications.md) |
 | POST | `/api/applications` | Applicant | [04-applications.md](04-applications.md) |
 | GET | `/api/applications/:id` | Executive, Owner, Assigned interviewer | [04-applications.md](04-applications.md) |
+| PUT | `/api/applications/:id` | Owner | [04-applications.md](04-applications.md) |
 | GET | `/api/applications/:id/cv` | Executive, Owner, Assigned interviewer | [04-applications.md](04-applications.md) |
 | PATCH | `/api/applications/:id/review` | Executive | [04-applications.md](04-applications.md) |
 | GET | `/api/schedule` | Executive | [05-schedule.md](05-schedule.md) |
@@ -69,3 +70,4 @@ For schedule examples, the contract checker replaces `{{schedule-etag}}` with th
 - 2026-11-30 — Status codes and error fields written as a table; the order of checks added.
 - 2026-12-07 — PA#4: the token is a JWT with an 8-hour expiry; unknown body fields and query strings are ignored; every file runs on a fresh seed of the server.
 - 2026-12-28 — The public campaign has a `status`; a closed campaign can be published again with new dates (see 02-campaign.md).
+- 2026-12-28 — `PUT /api/applications/:id` added (see 04-applications.md).
