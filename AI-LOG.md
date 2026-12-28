@@ -377,3 +377,10 @@ Asked for: A team review of `7f54105` and `00a6392` (brief.md, P1, `a5a9c0b`). C
 Kept: Assertions of the busy-port test; the message for a port in use; `process.exit(1)`.
 Changed: Busy-port test gives up after 10 s and always stops its server (`fa6df93`). "Stop the other process" is advised only when the port is in use: red `f26ee03`, fix `cacbd2a`.
 Rejected: By the team, from T9: a test that waited for the server without a limit and hung when the server started anyway; the same advice for every listen error. Checked: `npm test` 55/55; `git diff -- server/test docs/api` empty after the fix; the broken variant now fails after 10 s (`checks/pa6/p1-tests.txt`).
+
+### 2026-12-28 — P1 and the demo launcher on one branch
+Tool: Claude Code and Git.
+Asked for: One local branch holding both the PA#6 demo launcher and the P1 fix, not pushed.
+Kept: The history up to `fed9874`. The five P1 commits with their author and author dates of 27 December, cherry-picked from the ClubFlow repository: `a5a9c0b` is `ead527c` here, `fa6df93` is `8135590`, `f26ee03` is `a6f9a77`, `cacbd2a` is `59e44c0`, `043afc1` is `3d29ec6`.
+Changed: `brief.md` and `AI-LOG.md` conflicted; the P1 sections were added after the existing PA#5 and PA#6 text.
+Rejected: Merging `main` at `89c68fd`, where the same five commits carry the date 7 December. Checked: `git diff 89c68fd 3d29ec6 -- server client docs mock tools` is empty.
