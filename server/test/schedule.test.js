@@ -194,7 +194,8 @@ test('R7 confirmation is refused while applications are open, an application is 
   const after = await api.call('POST', '/api/applications', { as: 'studentB', form: applicationForm({ positionId: 'design' }) });
   assert.equal(after.json.error.code, 'closed');
   const republish = await exec('POST', '/api/campaign/publish', { ...(await exec('GET', '/api/campaign/draft')).json.campaign, closesAt: '2026-11-30T17:00' });
-  assert.equal(republish.json.error.code, 'closed');
+  assert.equal(republish.status, 400);
+  assert.deepEqual(republish.json.error.fields, { opensAt: 'Opening must be today, 2026-11-18, or later.' });
 
   const unreviewed = await exec('POST', '/api/schedule/confirm');
   assert.deepEqual(unreviewed.json.error.details, { applicationIds: ['A01', 'A02', late.json.id] });

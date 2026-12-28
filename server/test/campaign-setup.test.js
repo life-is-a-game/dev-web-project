@@ -1,6 +1,6 @@
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { startApi } from './helpers.js';
+import { applicationForm, pdfBytes, startApi } from './helpers.js';
 
 let api;
 before(async () => { api = await startApi(); });
@@ -55,7 +55,9 @@ test('R1 publish refuses a window already past, a position without a department 
   const past = { ...campaignBody(), opensAt: '2026-11-02T09:00', closesAt: '2026-11-09T17:00' };
   const answer = await api.call('POST', '/api/campaign/publish', { as: 'exec', body: past });
   assert.equal(answer.status, 400);
-  assert.deepEqual(answer.json.error.fields, { closesAt: 'Closing must be later than the current time, 2026-11-18 09:00.' });
+  assert.deepEqual(answer.json.error.fields, {
+    opensAt: 'Opening must be today, 2026-11-18, or later.', closesAt: 'Closing must be later than the current time, 2026-11-18 09:00.',
+  });
 
   const orphan = campaignBody();
   orphan.positions[2].departmentId = 'nowhere';
@@ -139,7 +141,8 @@ test('The public campaign needs no token and ignores a broken one; the draft end
   const open = await api.call('GET', '/api/campaign', { token: 'not-a-token' });
   assert.equal(open.status, 200);
   assert.equal(open.json.accepting, true);
-  assert.deepEqual(Object.keys(open.json).sort(), ['accepting', 'campaign']);
+  assert.deepEqual(Object.keys(open.json).sort(), ['accepting', 'campaign', 'status']);
+  assert.equal(open.json.status, 'open');
   for (const as of ['studentA', 'int-content']) {
     for (const [method, path] of [['GET', '/api/campaign/draft'], ['PUT', '/api/campaign/draft'], ['POST', '/api/campaign/publish'],
       ['PUT', '/api/setup'], ['POST', '/api/campaign/close']]) {
@@ -204,4 +207,51 @@ test('PUT /api/setup answers 400 per field and saves a valid setup', async () =>
   });
   assert.deepEqual((await api.call('GET', '/api/setup', { as: 'exec' })).json.setup, saved.json.setup);
   assert.equal((await api.call('PUT', '/api/setup', { as: 'exec', body: setupBody() })).status, 200);
+});
+
+test('R1 publish checks a new opening date against today, and an open campaign can change its closing date only', async () => {
+  const publish = (dates) => api.call('POST', '/api/campaign/publish', { as: 'exec', body: { ...campaignBody(), ...dates } });
+  const yesterday = await publish({ opensAt: '2026-11-17T23:59' });
+  assert.equal(yesterday.status, 400);
+  assert.deepEqual(yesterday.json.error.fields, { opensAt: 'Opening must be today, 2026-11-18, or later.' });
+  const reversed = await publish({ opensAt: '2026-11-25T09:00', closesAt: '2026-11-25T09:00' });
+  assert.deepEqual(reversed.json.error.fields, { closesAt: 'Closing must be after opening.' });
+
+  const extended = await publish({ closesAt: '2026-11-28T17:00' });
+  assert.equal(extended.status, 200);
+  assert.equal(extended.json.accepting, true);
+  const later = await publish({ opensAt: '2026-11-19T09:00' });
+  assert.equal(later.status, 200);
+  assert.equal(later.json.accepting, false);
+  const upcoming = (await api.call('GET', '/api/campaign')).json;
+  assert.equal(upcoming.status, 'upcoming');
+  assert.equal(upcoming.accepting, false);
+  const today = await publish({ opensAt: '2026-11-18T00:00' });
+  assert.equal(today.status, 200);
+  assert.equal(today.json.accepting, true);
+});
+
+test('R1 a closed campaign is published again with new dates, keeps its applications and takes new ones', async () => {
+  const applications = async () => (await api.db.query('SELECT id FROM applications ORDER BY id')).rows;
+  const kept = await applications();
+  assert.equal((await api.call('POST', '/api/campaign/close', { as: 'exec' })).status, 200);
+  assert.equal((await api.call('GET', '/api/campaign')).json.status, 'closed');
+
+  // The running campaign's opening date no longer counts once it is closed.
+  const old = await api.call('POST', '/api/campaign/publish', { as: 'exec', body: { ...campaignBody(), opensAt: '2026-11-16T09:00' } });
+  assert.equal(old.status, 400);
+  assert.deepEqual(old.json.error.fields, { opensAt: 'Opening must be today, 2026-11-18, or later.' });
+  assert.equal((await api.call('GET', '/api/campaign')).json.status, 'closed');
+
+  const reopened = await api.call('POST', '/api/campaign/publish', {
+    as: 'exec', body: { ...campaignBody(), opensAt: '2026-11-18T09:00', closesAt: '2026-11-30T17:00' },
+  });
+  assert.equal(reopened.status, 200);
+  assert.equal(reopened.json.accepting, true);
+  assert.equal((await api.call('GET', '/api/campaign')).json.status, 'open');
+  assert.deepEqual(await applications(), kept);
+  const form = applicationForm({ positionId: 'content', studentId: 'DEMO-B', name: 'Student B', email: 'studentb@clubflow.test',
+    statement: 'I want to help.', slots: '["09:00"]' }, { bytes: pdfBytes() });
+  assert.equal((await api.call('POST', '/api/applications', { as: 'studentB', form })).status, 201);
+  assert.equal((await api.call('POST', '/api/campaign/close', { as: 'exec' })).status, 200);
 });
