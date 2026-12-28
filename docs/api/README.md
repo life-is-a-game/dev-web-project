@@ -71,3 +71,4 @@ For schedule examples, the contract checker replaces `{{schedule-etag}}` with th
 - 2026-12-07 — PA#4: the token is a JWT with an 8-hour expiry; unknown body fields and query strings are ignored; every file runs on a fresh seed of the server.
 - 2026-12-28 — The public campaign has a `status`; a closed campaign can be published again with new dates (see 02-campaign.md).
 - 2026-12-28 — `PUT /api/applications/:id` added (see 04-applications.md).
+- 2026-12-28 — `interviewDate` in the interview setup (see 03-setup.md).
