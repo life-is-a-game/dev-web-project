@@ -427,3 +427,10 @@ Kept: The single campaign and its applications, the server's clock, and the lock
 Changed: Contract first (`a8019b1`), red tests (`3394f22`), then the server (`d73a9f0`) and the client (`fbe31fc`). Publishing reopens a closed campaign, a new opening must be today or later, and the public campaign has a `status`. Existing tests changed with the contract: the refused reopening is now a 400 on `opensAt`, a past window also reports `opensAt`, and the public answer lists `status`. One test restored the campaign with a past opening; `6f81c15` gives it today's date.
 Rejected: Requiring an opening strictly after today. The server's clock stands still, so such a campaign would never open.
 Checked: Server tests 58/58 (run in parallel by file on separate databases), the other gates, and close, reopen and the applicant's notice in the browser.
+
+### 2026-12-28 — Merge main into the campaign branch
+Tool: Claude Code, Git, Node's test runner, PostgreSQL 18 and the desktop app's browser.
+Asked for: By Võ Nguyên Khoa: bring in main and adapt the campaign work to it.
+Kept: Main's layout and demo workflow as they are, and both sides' AI log entries; only `AI-LOG.md` conflicted.
+Changed: The new demo starts with a draft for 24 November, so reopening a campaign past that date blocked confirmation without naming the date. `cf27080` lists it among the blockers.
+Checked: Server tests 58/58 (in parallel on separate databases), the other gates, `demo.mjs --check`, and close, reopen and the blocker in the browser with the demo data.
