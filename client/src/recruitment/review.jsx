@@ -3,16 +3,18 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { API, applicationPath, useSession } from './api';
 import { ApplicationFacts } from './applicant';
 import { ActionLink, dateLabel, Empty, Feedback, Field, Form, Page, Panel, Remote, Status, useAction } from './ui';
-import { sameApplicant } from '../domain/assignments';
+import { applicantConflicts, sameApplicant } from '../domain/assignments';
 import { downloadCsv, normalize } from '../domain/utils';
 
-function ReviewDetails({ data, applications, update, draft, setDraft }) {
+function ReviewDetails({ data, applications, scheduleRows, update, draft, setDraft }) {
   const { request } = useSession();
   const [app, setApp] = useState(data.application);
   const note = draft ?? app.note;
   const action = useAction();
   const alsoShortlisted = applications.filter((other) =>
     other.id !== app.id && other.status === 'shortlisted' && sameApplicant(other, app));
+  const conflicts = data.confirmed ? [] : applicantConflicts(app, applications, scheduleRows);
+  const names = (list) => list.map((other) => other.position + ' (' + other.id + ')').join(', ');
   function submit(event) {
     event.preventDefault();
     if (note.length > 2000) return action.invalid({ note: 'Use at most 2000 characters.' });
@@ -28,8 +30,11 @@ function ReviewDetails({ data, applications, update, draft, setDraft }) {
   }
   return <>
     <ApplicationFacts app={app} />
-    {alsoShortlisted.length > 0 && app.status !== 'rejected' && <p className="state" role="status">
-      {app.name} is also shortlisted for {alsoShortlisted.map((other) => other.position + ' (' + other.id + ')').join(', ')}.
+    {conflicts.length > 0 ? <p className="state error" id="shortlist-locked" role="status">
+      Shortlisting is locked: {app.name} has a schedule conflict in {names(conflicts)}.{' '}
+      <Link to="/executive/schedule">Resolve it in Interview Scheduling</Link>, then come back to this application.
+    </p> : alsoShortlisted.length > 0 && app.status !== 'rejected' && <p className="state" role="status">
+      {app.name} is also shortlisted for {names(alsoShortlisted)}.
       This is allowed: each position gets its own interview, and all of them must be at different times.
     </p>}
     <Form action={action} onSubmit={submit}>
@@ -38,7 +43,8 @@ function ReviewDetails({ data, applications, update, draft, setDraft }) {
       {note !== app.note && <p className="muted" role="status">This note is not saved yet.</p>}
       <Feedback action={action} />
       <div className="actions">
-        <button type="submit" value="shortlisted" disabled={data.confirmed || action.pending}>Shortlist Candidate</button>
+        <button type="submit" value="shortlisted" disabled={data.confirmed || action.pending || conflicts.length > 0}
+          aria-describedby={conflicts.length > 0 ? 'shortlist-locked' : undefined}>Shortlist Candidate</button>
         <button type="submit" value="rejected" className="secondary" disabled={data.confirmed || action.pending}>Reject</button>
         <button type="submit" value="note" className="secondary" disabled={data.confirmed || action.pending || note === app.note}>Save note</button>
       </div>
@@ -47,7 +53,7 @@ function ReviewDetails({ data, applications, update, draft, setDraft }) {
 }
 
 const pageSize = 5;
-function ReviewList({ data }) {
+function ReviewList({ data, scheduleRows }) {
   const [applications, setApplications] = useState(data.applications);
   const [filters, setFilters] = useState({ search: '', status: '', position: '', sort: 'newest' });
   const [page, setPage] = useState(1);
@@ -136,7 +142,7 @@ function ReviewList({ data }) {
         <div className="actions">
           <h2 id="review-detail" ref={drawerTitle} tabIndex={-1}>Review {id}</h2><ActionLink secondary to="/executive/review">Close details</ActionLink>
         </div>
-        <Remote paths={[applicationPath(id)]}>{(details) => <ReviewDetails key={id} data={details} applications={applications}
+        <Remote paths={[applicationPath(id)]}>{(details) => <ReviewDetails key={id} data={details} applications={applications} scheduleRows={scheduleRows}
           draft={drafts[id]} setDraft={(text) => setDrafts((previous) => ({ ...previous, [id]: text }))}
           update={(updated) => setApplications((previous) => previous.map((app) => app.id === updated.id ? updated : app))}
         />}</Remote>
@@ -147,6 +153,6 @@ function ReviewList({ data }) {
 
 export function Review() {
   return <Page title="Application Review" label="Executive">
-    <Remote paths={[API.applications]}>{(data) => <ReviewList data={data} />}</Remote>
+    <Remote paths={[API.applications, API.schedule]}>{(data, { schedule }) => <ReviewList data={data} scheduleRows={schedule?.rows ?? []} />}</Remote>
   </Page>;
 }

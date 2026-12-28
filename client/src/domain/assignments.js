@@ -31,3 +31,13 @@ export function freeAssignments(applicationId, schedule, setup, applications) {
   }
   return free;
 }
+
+// The applicant's interviews that are in Conflict in the saved draft. Until they are resolved, another
+// application of the same person should not be shortlisted. A row counts only while both sides are shortlisted.
+export function applicantConflicts(app, applications, rows) {
+  if (app.status === 'shortlisted') return [];
+  const shortlisted = (id) => applications.find((item) => item.id === id && item.status === 'shortlisted');
+  return rows.filter((row) => row.status === 'Conflict' && row.conflicts.some(shortlisted))
+    .map((row) => shortlisted(row.applicationId))
+    .filter((other) => other && sameApplicant(other, app));
+}
