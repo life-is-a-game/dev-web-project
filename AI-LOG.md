@@ -384,3 +384,11 @@ Asked for: One local branch holding both the PA#6 demo launcher and the P1 fix, 
 Kept: The history up to `fed9874`. The five P1 commits with their author and author dates of 27 December, cherry-picked from the ClubFlow repository: `a5a9c0b` is `ead527c` here, `fa6df93` is `8135590`, `f26ee03` is `a6f9a77`, `cacbd2a` is `59e44c0`, `043afc1` is `3d29ec6`.
 Changed: `brief.md` and `AI-LOG.md` conflicted; the P1 sections were added after the existing PA#5 and PA#6 text.
 Rejected: Merging `main` at `89c68fd`, where the same five commits carry the date 7 December. Checked: `git diff 89c68fd 3d29ec6 -- server client docs mock tools` is empty.
+
+### 2026-12-28 — Closing and reopening the campaign
+Tool: Claude Code, Node's test runner, PostgreSQL 18 and the desktop app's browser.
+Asked for: By Võ Nguyên Khoa: after closing, applicants see a notice to wait for the next campaign instead of the old one; check the opening date against today and closing against opening; let a closed campaign be published again or its dates changed.
+Kept: The single campaign and its applications, the server's clock, and the lock after the schedule is confirmed.
+Changed: Contract first (`a8019b1`), red tests (`3394f22`), then the server (`d73a9f0`) and the client (`fbe31fc`). Publishing reopens a closed campaign, a new opening must be today or later, and the public campaign has a `status`. Existing tests changed with the contract: the refused reopening is now a 400 on `opensAt`, a past window also reports `opensAt`, and the public answer lists `status`. One test restored the campaign with a past opening; `6f81c15` gives it today's date.
+Rejected: Requiring an opening strictly after today. The server's clock stands still, so such a campaign would never open.
+Checked: Server tests 58/58 (run in parallel by file on separate databases), the other gates, and close, reopen and the applicant's notice in the browser.
