@@ -26,6 +26,7 @@ CREATE TABLE campaigns (
   closed              boolean NOT NULL DEFAULT false,
   duration            integer NOT NULL CHECK (duration IN (15, 20, 30)),
   slots               text[] NOT NULL,
+  interview_date      text CHECK (interview_date ~ '^\d{4}-\d{2}-\d{2}$'),
   clock               text NOT NULL,
   interviews_complete boolean NOT NULL DEFAULT false
 );

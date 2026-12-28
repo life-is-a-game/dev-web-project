@@ -3,7 +3,7 @@ import { Router } from 'express';
 import { requireRole } from '../middleware/auth.js';
 import { fail, jsonBody, missing, validate } from '../middleware/errors.js';
 import { transaction } from '../db/pool.js';
-import { loadSetup, loadState } from '../db/campaign.js';
+import { loadSetup, loadState, setInterviewDate } from '../db/campaign.js';
 import * as store from '../db/schedule.js';
 import { durations } from '../services/validation.js';
 import { generateRows, isDate, isTime, scheduleRows } from '../services/scheduling.js';
@@ -63,7 +63,8 @@ scheduleRouter.post('/generate', async (req, res) => {
     validate(fields);
     if (!ctx.applications.some((app) => app.status === 'shortlisted')) fail(409, 'no_shortlist', 'Shortlist an application first.');
     await store.setDuration(db, duration);
-    const setup = { ...ctx.setup, duration };
+    await setInterviewDate(db, date);
+    const setup = { ...ctx.setup, interviewDate: date, duration };
     const schedule = { date, start, end, duration, status: 'draft', rows: [] };
     const rows = generateRows(schedule, ctx.applications, setup);
     await store.saveSchedule(db, { ...schedule, rows });
