@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { freeAssignments, sameApplicant } from '../src/domain/assignments.js';
+import { applicantConflicts, freeAssignments, sameApplicant } from '../src/domain/assignments.js';
 
 const slots = ['09:00', '09:20', '09:40', '10:00', '10:20'];
 const setup = {
@@ -40,4 +40,21 @@ test('Applications of one person match by student ID or email, whatever the case
   assert.equal(sameApplicant(applications[0], applications[1]), true);
   assert.equal(sameApplicant(applications[0], { studentId: 'typo', email: 'A@ClubFlow.test' }), true);
   assert.equal(sameApplicant(applications[0], applications[2]), false);
+});
+
+test('An application waits while its applicant has a schedule conflict, and only then', () => {
+  const list = applications.map((item) => ({ ...item, status: 'shortlisted' }));
+  const waiting = { ...app('A12', 'a', 'design', slots), status: 'submitted' };
+  const all = [...list, waiting];
+  const rows = [
+    { applicationId: 'A01', status: 'Conflict', conflicts: ['A02'] }, { applicationId: 'A02', status: 'Conflict', conflicts: ['A01'] },
+    { applicationId: 'A10', status: 'Proposed', conflicts: [] },
+  ];
+  const ids = (item, from = all, saved = rows) => applicantConflicts(item, from, saved).map(({ id }) => id);
+  assert.deepEqual(ids(waiting), ['A01', 'A02']);
+  assert.deepEqual(ids({ ...app('A11', 'b', 'design', slots), status: 'submitted' }), []);
+  assert.deepEqual(ids(list[0]), [], 'an application already shortlisted is resolved in the schedule');
+  assert.deepEqual(ids(waiting, all, rows.map((item) => ({ ...item, status: 'Proposed', conflicts: [] }))), []);
+  // Rejecting one side ends the conflict before the schedule is read again.
+  assert.deepEqual(ids(waiting, all.map((item) => item.id === 'A02' ? { ...item, status: 'rejected' } : item)), []);
 });
