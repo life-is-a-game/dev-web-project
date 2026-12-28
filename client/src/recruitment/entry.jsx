@@ -87,7 +87,7 @@ export function Login() {
     });
   }
   return <Page title="Sign in to ClubFlow" label="Account">
-    <Panel className="narrow">
+    <Panel className="login-panel">
       {notice && <p className="state" role="status">{notice}</p>}
       <Form action={action} onSubmit={submit}>
         <Field label="Email" type="email" autoComplete="username" value={email} onChange={(event) => setEmail(event.target.value)} name="email" />
@@ -120,7 +120,7 @@ export const roleLinks = {
 export function Home({ role }) {
   const { user } = useSession();
   return <Page title={roleNames[role] + ' home'} label={user.name}>
-    <div className="cards">
+    <div className="home-cards">
       {roleLinks[role].map(([path, title, description]) => <section className="panel" key={path}>
         <h2><Link to={path}>{title}</Link></h2><p>{description}</p>
       </section>)}
