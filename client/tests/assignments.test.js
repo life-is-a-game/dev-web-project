@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { applicantConflicts, freeAssignments, sameApplicant } from '../src/domain/assignments.js';
+import { applicantConflicts, freeAssignments, interviewState, sameApplicant } from '../src/domain/assignments.js';
 
 const slots = ['09:00', '09:20', '09:40', '10:00', '10:20'];
 const setup = {
@@ -57,4 +57,19 @@ test('An application waits while its applicant has a schedule conflict, and only
   assert.deepEqual(ids(waiting, all, rows.map((item) => ({ ...item, status: 'Proposed', conflicts: [] }))), []);
   // Rejecting one side ends the conflict before the schedule is read again.
   assert.deepEqual(ids(waiting, all.map((item) => item.id === 'A02' ? { ...item, status: 'rejected' } : item)), []);
+});
+
+test('Application review reads the saved interview of a shortlisted application', () => {
+  const saved = { date: '2026-11-24', duration: 20, status: 'draft', rows: [
+    { ...row('A01', '09:20', 'content', 'r1'), status: 'Proposed', reason: '' },
+    { ...row('A02', '09:00', 'comms', 'r2'), status: 'Conflict', reason: 'Overlaps A07 (same room).' },
+    { ...row('A04', null, null, null), status: 'Unassigned', reason: 'No room is selected.' },
+  ] };
+  const state = (id, status = 'shortlisted', schedule = saved) => interviewState({ id, status }, schedule);
+  assert.deepEqual(state('A01'), { status: 'Proposed', time: '2026-11-24 · 09:20–09:40', reason: '' });
+  assert.deepEqual(state('A02'), { status: 'Conflict', time: '2026-11-24 · 09:00–09:20', reason: 'Overlaps A07 (same room).' });
+  assert.deepEqual(state('A04'), { status: 'Unassigned', time: '', reason: 'No room is selected.' });
+  assert.equal(state('A01', 'shortlisted', { ...saved, status: 'confirmed' }).status, 'Confirmed');
+  assert.equal(state('A01', 'rejected'), null);
+  assert.equal(state('A01', 'shortlisted', null), null);
 });
