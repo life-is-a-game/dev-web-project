@@ -434,3 +434,11 @@ Asked for: By Võ Nguyên Khoa: bring in main and adapt the campaign work to it.
 Kept: Main's layout and demo workflow as they are, and both sides' AI log entries; only `AI-LOG.md` conflicted.
 Changed: The new demo starts with a draft for 24 November, so reopening a campaign past that date blocked confirmation without naming the date. `cf27080` lists it among the blockers.
 Checked: Server tests 58/58 (in parallel on separate databases), the other gates, `demo.mjs --check`, and close, reopen and the blocker in the browser with the demo data.
+
+### 2026-12-28 — Resolving a schedule conflict
+Tool: Claude Code, Node's test runner, PostgreSQL 18 and the desktop app's browser.
+Asked for: By Võ Nguyên Khoa: two applications of one student can both be shortlisted and then conflict; a conflict still shows as Conflict after Resolve.
+Kept: The server's rules, the contract, and shortlisting per application: section 3.4 of the course brief shortlists both applications of Student A.
+Changed: In the demo draft only 1 of 28 choices for A01 was valid, and the editor closed on any of them. It now lists the free combinations, stays open with the reason until the row is Proposed, and warns about unsaved edits (`3db2868`, `8acc871`; red test `e9c28f9`). Application review says when the same applicant is already shortlisted for another position.
+Rejected: Blocking the second shortlist, which the brief rules out.
+Checked: Client tests 10/10, server tests 58/58, the other gates, and an unresolved then a resolved A01 in the browser with the demo data.
