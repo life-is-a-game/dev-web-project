@@ -77,7 +77,7 @@ function displayName(name) {
   return /\.pdf$/i.test(last) ? last : last + '.pdf';
 }
 
-function fieldErrors(data, file, clubSlots) {
+function fieldErrors(data, file, clubSlots, cvRequired = true) {
   const fields = {};
   for (const [key, limit] of [['studentId', 40], ['name', 120]]) {
     if (!textValid(data[key], limit)) fields[key] = 'Enter text up to ' + limit + ' characters.';
@@ -92,7 +92,7 @@ function fieldErrors(data, file, clubSlots) {
   // Only the content and the size decide: the name and the declared type are not trusted.
   const isPdf = file && file.size <= maxCvBytes &&
     file.buffer.subarray(0, 5).toString('latin1') === '%PDF-';
-  if (!isPdf) fields.cv = cvMessage;
+  if (!isPdf && (file || cvRequired)) fields.cv = cvMessage;
   return { fields, slots };
 }
 
@@ -131,6 +131,46 @@ applicationsRouter.post('/', requireRole('applicant'), readForm, async (req, res
     }
     throw error;
   }
+});
+
+// Refuses another person's application before its form is read.
+async function requireOwner(req, res, next) {
+  await loadReadable(req.user, req.params.id);
+  next();
+}
+
+applicationsRouter.put('/:id', requireRole('applicant'), requireOwner, readForm, async (req, res) => {
+  const data = req.body && typeof req.body === 'object' ? req.body : {};
+  const fileName = req.file ? randomUUID() + '.pdf' : null;
+  let written = false;
+  let replaced = null;
+  let answer;
+  try {
+    answer = await transaction(async (db) => {
+      const { state, row } = await lockedApplication(db, req.params.id);
+      if (row.status !== 'submitted') fail(409, 'reviewed', 'This application has been reviewed and can no longer be changed.');
+      if (!state.accepting) fail(409, 'closed', 'Applications are closed.');
+      const { fields, slots } = fieldErrors(data, req.file, state.row.slots, false);
+      validate(fields);
+      await store.updateApplication(db, row.id, {
+        studentId: data.studentId, name: data.name, email: data.email, statement: data.statement, slots,
+        cvName: req.file ? displayName(req.file.originalname) : null, cvFile: fileName,
+      });
+      if (req.file) {
+        await mkdir(config.uploadDir, { recursive: true });
+        await writeFile(path.join(config.uploadDir, fileName), req.file.buffer, { flag: 'wx' });
+        written = true;
+        replaced = row.cv_file;
+      }
+      return applicationAnswer(req.user, await store.getApplication(db, row.id), state);
+    });
+  } catch (error) {
+    if (written) await rm(path.join(config.uploadDir, fileName), { force: true });
+    throw error;
+  }
+  // The update is saved: a leftover file must not turn it into an error.
+  if (replaced) await rm(path.join(config.uploadDir, replaced), { force: true }).catch(() => {});
+  res.json(answer);
 });
 
 applicationsRouter.get('/:id', async (req, res) => {
