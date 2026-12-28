@@ -30,7 +30,7 @@ function ReviewDetails({ data, applications, update, draft, setDraft }) {
     <ApplicationFacts app={app} />
     {alsoShortlisted.length > 0 && app.status !== 'rejected' && <p className="state" role="status">
       {app.name} is also shortlisted for {alsoShortlisted.map((other) => other.position + ' (' + other.id + ')').join(', ')}.
-      You can shortlist both: each position gets its own interview, and the two interviews must be at different times.
+      This is allowed: each position gets its own interview, and all of them must be at different times.
     </p>}
     <Form action={action} onSubmit={submit}>
       <Field label="Internal note" as="textarea" value={note} maxLength={2000} name="note"

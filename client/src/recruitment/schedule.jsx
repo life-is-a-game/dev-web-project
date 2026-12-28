@@ -66,7 +66,7 @@ function AssignmentEditor({ row, setup, free, unresolved, apply, cancel, action,
           {setup.rooms.filter((room) => room.selected).map((room) => <option value={room.id} key={room.id}>{room.name}</option>)}
         </Field>
       </div>
-      <Feedback action={action} />
+      <Feedback action={{ error: action.error }} />
       <div className="actions">
         <button type="submit" disabled={disabled}>Apply assignment</button>
         <button type="button" className="secondary" disabled={action.pending} onClick={cancel}>Cancel edit</button>
@@ -244,7 +244,7 @@ function ScheduleEditor({ data, campaign, accepting: initiallyAccepting, applica
         </tr>)}</tbody></table>
       </div>
     </Panel>}
-    <Feedback action={{ error: editRow ? null : rowAction.error, message: edited ? rowAction.message : '' }} />
+    <Feedback action={{ error: editRow ? null : rowAction.error, message: edited && !unresolved ? rowAction.message : '' }} />
     {editRow && !confirmed && <AssignmentEditor key={editing} row={editRow} setup={setup} action={rowAction}
       free={freeAssignments(editing, schedule, setup, applications)} unresolved={unresolved}
       apply={assign} cancel={() => setEditing(null)} disabled={disabled} />}
