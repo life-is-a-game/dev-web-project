@@ -94,6 +94,8 @@ function ScheduleEditor({ data, campaign, accepting: initiallyAccepting, applica
   const names = (list) => list.map((row) => row.applicationId ?? row.id).join(', ');
   const blockers = [
     accepting && 'Applications are still open until ' + dateLabel(closesAt) + '.',
+    schedule && schedule.date <= closesAt.slice(0, 10) &&
+      'The interview date ' + schedule.date + ' is not after applications close. Choose a later date and regenerate the schedule.',
     ['Not reviewed yet', applications.filter((app) => app.status === 'submitted')],
     ['In Conflict', rows.filter((row) => row.status === 'Conflict')],
     ['Unassigned', rows.filter((row) => row.status === 'Unassigned')],
