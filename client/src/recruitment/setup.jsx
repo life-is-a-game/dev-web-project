@@ -52,12 +52,13 @@ function draftFields(form, publish, now, keptOpening) {
 
 const windowLabels = { upcoming: 'Opening soon', open: 'Applications open', closed: 'Applications closed' };
 
-function CampaignEditor({ data, published }) {
+function CampaignEditor({ data, published, interviewDate: savedDate }) {
   const { request } = useSession();
   const [status, setStatus] = useState(published.status);
   const [opensAt, setOpensAt] = useState(published.campaign.opensAt);
   const [form, setForm] = useState(() => published.status === 'closed' && !data.confirmed ?
     reopenDates(data.campaign, data.now) : data.campaign);
+  const [interviewDate, setInterviewDate] = useState(savedDate);
   const [preview, setPreview] = useState(false);
   const [closePrompt, setClosePrompt] = useState(false);
   const action = useAction();
@@ -100,6 +101,8 @@ function CampaignEditor({ data, published }) {
       if (publish) {
         setStatus(updated.accepting ? 'open' : 'upcoming');
         setOpensAt(updated.campaign.opensAt);
+        // The same rule as the server: a closing day that reaches the interview date clears it.
+        setInterviewDate((date) => date > updated.campaign.closesAt.slice(0, 10) ? date : null);
       }
       setPreview(false);
     }, publish ? 'Campaign published.' : 'Draft saved.');
@@ -134,6 +137,7 @@ function CampaignEditor({ data, published }) {
     </div>
     {locked && <p className="state">Campaign editing is locked because the schedule is confirmed.</p>}
     {closed && !locked && <p className="state">Applications are closed and applicants are asked to wait for the next campaign. To recruit again, choose new dates, change anything else you need and select Reopen Campaign. Existing applications are kept.</p>}
+    {!locked && !closed && !interviewDate && <p className="state">Applicants do not see an interview date yet. <Link to="/executive/setup">Set it in Interview setup</Link>.</p>}
     <Form action={action} onSubmit={save} className="stack">
       <Panel>
         <h2>Campaign details</h2>
@@ -193,7 +197,8 @@ function CampaignEditor({ data, published }) {
 
 export function CampaignSetup() {
   return <Page title="Create Recruitment Campaign" label="Executive">
-    <Remote paths={[API.draft, API.campaign]}>{(data, published) => <CampaignEditor data={data} published={published} />}</Remote>
+    <Remote paths={[API.draft, API.campaign, API.setup]}>{(data, published, { setup }) =>
+      <CampaignEditor data={data} published={published} interviewDate={setup.interviewDate} />}</Remote>
   </Page>;
 }
 
@@ -218,11 +223,12 @@ function InterviewEditor({ initial, campaign, confirmed }) {
     event.preventDefault();
     const errors = {};
     if (!slots.length || validSlots.length !== slots.length || slots.length > 96) errors.slots = 'Enter 1–96 distinct times in HH:mm format.';
+    if (setup.interviewDate && setup.interviewDate <= campaign.closesAt.slice(0, 10)) errors.interviewDate = 'Choose a date after applications close.';
     if (!selectedRooms.length) errors.roomIds = 'Select at least one room.';
     if (Object.keys(errors).length) return action.invalid(errors);
     action.run(async () => {
       const data = await request(API.setup, { method: 'PUT', body: {
-        duration: setup.duration, slots: validSlots, roomIds: selectedRooms,
+        interviewDate: setup.interviewDate || null, duration: setup.duration, slots: validSlots, roomIds: selectedRooms,
         interviewers: setup.interviewers.map(({ id, positionIds, slots }) => ({
           id, positionIds: positionIds.filter((position) => campaign.positions.some((item) => item.id === position)),
           slots: slots.filter((slot) => validSlots.includes(slot)),
@@ -236,7 +242,11 @@ function InterviewEditor({ initial, campaign, confirmed }) {
     {confirmed && <p className="state">Interview setup is read-only because the schedule is confirmed.</p>}
     <Panel>
       <h2>Club availability</h2>
+      <p className="muted">All interviews take place on one date after applications close on {dateLabel(campaign.closesAt)}. Applicants
+        see this date beside the slots. Changing it moves a draft schedule to the new date.</p>
       <div className="grid">
+        <Field label="Interview date" type="date" disabled={disabled} value={setup.interviewDate ?? ''}
+          name="interviewDate" onChange={(event) => setSetup({ ...setup, interviewDate: event.target.value })} />
         <Field as="select" label="Slot duration" disabled={disabled} value={setup.duration}
           name="duration" onChange={(event) => setSetup({ ...setup, duration: Number(event.target.value) })}>
           {[15, 20, 30].map((item) => <option value={item} key={item}>{item} minutes</option>)}

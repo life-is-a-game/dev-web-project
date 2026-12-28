@@ -89,7 +89,7 @@ function ScheduleEditor({ data, campaign, accepting: initiallyAccepting, applica
   const [form, setForm] = useState(schedule ? {
     date: schedule.date, start: schedule.start, end: schedule.end, duration: schedule.duration,
   } : {
-    date: nextDay(campaign.closesAt), start: setup.slots[0] ?? '',
+    date: setup.interviewDate ?? nextDay(campaign.closesAt), start: setup.slots[0] ?? '',
     end: setup.slots.length ? endTime(setup.slots.at(-1), setup.duration) : '', duration: setup.duration,
   });
   const [editing, setEditing] = useState(null);

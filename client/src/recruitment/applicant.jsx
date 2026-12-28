@@ -5,7 +5,8 @@ import { WaitForCampaign } from './entry';
 import { ActionLink, Choices, choices, CvButton, dateLabel, Empty, Feedback, Field, Form, Page, Panel, Remote, Status, useAction, validEmail } from './ui';
 
 // With `existing`, an application that is not reviewed yet: the form starts from its answers and updates it.
-function ApplyForm({ position, campaign, slots, existing }) {
+function ApplyForm({ position, campaign, setup, existing }) {
+  const { slots, interviewDate, duration } = setup;
   const { user, request } = useSession();
   const navigate = useNavigate();
   const action = useAction();
@@ -70,7 +71,10 @@ function ApplyForm({ position, campaign, slots, existing }) {
       {existing && <><p><strong>Current CV:</strong> {existing.cvName}. Choose a file only to replace it.</p><CvButton application={existing} /></>}
       <Field label={existing ? 'New CV (PDF, up to 5 MB, optional)' : 'CV (PDF, up to 5 MB)'} type="file" accept=".pdf,application/pdf"
         name="cv" onChange={(event) => change('cv', event.target.files[0])} />
-      <Choices legend="Interview availability" selected={form.slots} items={choices(slots)}
+      <p className="state">{interviewDate ? <>Interviews take place on <strong>{interviewDate}</strong>, after applications close.</> :
+        'The club has not announced the interview date yet. The times below are on that one day.'}{' '}
+        Each interview takes {duration} minutes. Choose every start time you can attend.</p>
+      <Choices legend={'Interview availability' + (interviewDate ? ' on ' + interviewDate : '')} selected={form.slots} items={choices(slots)}
         name="slots" change={(value) => change('slots', value)} />
     </Panel>
     <Feedback action={action} />
@@ -96,7 +100,7 @@ export function Apply() {
         <ActionLink to={'/applicant/applications/' + existing.id} secondary>View application</ActionLink>
       </Panel>;
       return position ? <ApplyForm key={position.id} position={position} campaign={campaign}
-        slots={setup.slots} existing={existing} /> : <Empty>This position is currently unavailable.</Empty>;
+        setup={setup} existing={existing} /> : <Empty>This position is currently unavailable.</Empty>;
     }}</Remote>
   </Page>;
 }
