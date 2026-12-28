@@ -450,3 +450,11 @@ Kept: The server, the contract, Reject and Save note. Two applications of one st
 Changed: Shortlist Candidate is disabled while the same applicant has interviews in Conflict in the saved draft, with a link to Interview Scheduling (red test `4071faa`, `53faae6`). It is a guard on the screen; the server does not refuse the request.
 Rejected: Rejecting the other applications automatically, which the course brief rules out.
 Checked: Client tests 11/11, server tests 58/58, the other gates, and in the browser: A12 locked, A11 free, and A12 free after resolving A01.
+
+### 2026-12-28 — Application review follows the saved schedule
+Tool: Claude Code, Node's test runner, PostgreSQL 18 and the desktop app's browser.
+Asked for: By Võ Nguyên Khoa: whether a resolved conflict changes the database and Application review, and to synchronise them if not.
+Kept: The server and the contract. Apply checks an edit and Save Changes stores it, as the course brief describes. The screening status stays Shortlisted.
+Changed: Application review shows the saved interview of each shortlisted application and reads it again after a decision and when the window gets the focus (red test `7e60210`, `ec83732`).
+Rejected: Saving on Apply, since the brief keeps Save Changes as a separate step.
+Checked: Client tests 12/12, server tests 58/58, the other gates. In the demo, the API returned 09:00 for A01 after a check and 09:20 after a save, and the open review list went from Conflict to Proposed on focus.
