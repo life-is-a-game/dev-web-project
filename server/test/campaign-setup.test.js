@@ -159,7 +159,7 @@ test('GET /api/setup gives the Executive everything, an Applicant only the slots
   assert.equal(exec.status, 200);
   assert.deepEqual(exec.json, {
     setup: {
-      duration: 20, slots: ['09:00', '09:20', '09:40', '10:00'],
+      interviewDate: null, duration: 20, slots: ['09:00', '09:20', '09:40', '10:00'],
       interviewers: [
         { id: 'u-content', name: 'Mai An', positionIds: ['content'], slots: ['09:00', '09:20', '09:40', '10:00'] },
         { id: 'u-comms', name: 'Lan Chi', positionIds: ['comms', 'design'], slots: ['09:00', '09:20', '09:40', '10:00'] },
@@ -170,7 +170,7 @@ test('GET /api/setup gives the Executive everything, an Applicant only the slots
   });
   const student = await api.call('GET', '/api/setup', { as: 'studentB' });
   assert.equal(student.status, 200);
-  assert.deepEqual(student.json.setup, { duration: 20, slots: ['09:00', '09:20', '09:40', '10:00'], interviewers: [], rooms: [] });
+  assert.deepEqual(student.json.setup, { interviewDate: null, duration: 20, slots: ['09:00', '09:20', '09:40', '10:00'], interviewers: [], rooms: [] });
   const interviewer = await api.call('GET', '/api/setup', { as: 'int-comms' });
   assert.equal(interviewer.status, 403);
 });
@@ -198,7 +198,7 @@ test('PUT /api/setup answers 400 per field and saves a valid setup', async () =>
   const saved = await api.call('PUT', '/api/setup', { as: 'exec', body });
   assert.equal(saved.status, 200);
   assert.deepEqual(saved.json.setup, {
-    duration: 30, slots: ['09:00', '09:30', '10:00'],
+    interviewDate: null, duration: 30, slots: ['09:00', '09:30', '10:00'],
     interviewers: [
       { id: 'u-content', name: 'Mai An', positionIds: ['content', 'comms'], slots: ['09:00', '10:00'] },
       { id: 'u-comms', name: 'Lan Chi', positionIds: ['design'], slots: ['09:30'] },
