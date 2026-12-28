@@ -442,3 +442,11 @@ Kept: The server's rules, the contract, and shortlisting per application: sectio
 Changed: In the demo draft only 1 of 28 choices for A01 was valid, and the editor closed on any of them. It now lists the free combinations, stays open with the reason until the row is Proposed, and warns about unsaved edits (`3db2868`, `8acc871`; red test `e9c28f9`). Application review says when the same applicant is already shortlisted for another position.
 Rejected: Blocking the second shortlist, which the brief rules out.
 Checked: Client tests 10/10, server tests 58/58, the other gates, and an unresolved then a resolved A01 in the browser with the demo data.
+
+### 2026-12-28 — Shortlist lock during a schedule conflict
+Tool: Claude Code, Node's test runner, PostgreSQL 18 and the desktop app's browser.
+Asked for: By Võ Nguyên Khoa: lock an application that is not shortlisted yet, to avoid accepting it by mistake, and say which other request conflicts and that Resolve handles it.
+Kept: The server, the contract, Reject and Save note. Two applications of one student can both be shortlisted when their interviews do not conflict.
+Changed: Shortlist Candidate is disabled while the same applicant has interviews in Conflict in the saved draft, with a link to Interview Scheduling (red test `4071faa`, `53faae6`). It is a guard on the screen; the server does not refuse the request.
+Rejected: Rejecting the other applications automatically, which the course brief rules out.
+Checked: Client tests 11/11, server tests 58/58, the other gates, and in the browser: A12 locked, A11 free, and A12 free after resolving A01.
