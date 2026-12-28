@@ -13,7 +13,7 @@ export const protectedEndpoints = [
   ['GET', '/api/campaign/draft'], ['PUT', '/api/campaign/draft'], ['POST', '/api/campaign/publish'],
   ['GET', '/api/setup'], ['PUT', '/api/setup'],
   ['GET', '/api/applications'], ['POST', '/api/applications'], ['GET', '/api/applications/A01'],
-  ['GET', '/api/applications/A01/cv'], ['PATCH', '/api/applications/A01/review'],
+  ['GET', '/api/applications/A01/cv'], ['PUT', '/api/applications/A01'], ['PATCH', '/api/applications/A01/review'],
   ['GET', '/api/schedule'], ['POST', '/api/schedule/generate'], ['POST', '/api/schedule/check'],
   ['POST', '/api/schedule/save'], ['POST', '/api/campaign/close'], ['POST', '/api/schedule/confirm'],
   ['POST', '/api/schedule/complete'], ['POST', '/api/applications/A01/assessment'],
