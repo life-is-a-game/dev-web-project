@@ -10,9 +10,13 @@ const campaignId = 'fall26';
 // Names the server gives stored CVs: seed files and random ids. Only these are removed by a new seed.
 export const storedName = /^(seed-A\d+|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.pdf$/;
 
-export async function runSeed() {
+export async function readSeed() {
+  return JSON.parse(await readFile(path.join(serverRoot, 'db', 'seed.json'), 'utf8'));
+}
+
+export async function runSeed(data) {
   const schema = await readFile(path.join(serverRoot, 'db', 'schema.sql'), 'utf8');
-  const data = JSON.parse(await readFile(path.join(serverRoot, 'db', 'seed.json'), 'utf8'));
+  data ??= await readSeed();
   const sample = await readFile(path.join(serverRoot, 'db', 'sample-cv.pdf'));
   const hashes = await Promise.all(data.users.map((user) => (user.password ? bcrypt.hash(user.password, 10) : '!')));
   const { campaign, setup } = data;

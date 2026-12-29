@@ -2,8 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
 // Run only after the launcher has created its private database and loaded the course seed.
-export async function seedWorkflow(server, base, seed, checkOnly, accounts) {
-  const { users } = JSON.parse(await readFile(new URL('../../server/db/seed.json', import.meta.url), 'utf8'));
+export async function seedWorkflow(server, base, seed, checkOnly, accounts, users) {
   const student = users.find(user => user.id === 'u-studentb');
   const sessions = new Map();
   let revision;
@@ -58,11 +57,11 @@ export async function seedWorkflow(server, base, seed, checkOnly, accounts) {
   for (const [id, owner, position, statement] of [
     ['A10', student, 'content', 'I write interviews for the campus newsletter.'],
     ['A11', student, 'design', 'I design posters and illustrations for student events.'],
-    ['A12', users.find(user => user.id === 'u-studenta'), 'design', 'I created a visual identity for the book club.'],
+    ['A12', users.find(user => user.id === 'u-studenti'), 'design', 'I created a visual identity for the book club.'],
   ]) {
     const form = new FormData();
     form.set('name', owner.name);
-    form.set('studentId', owner.id === student.id ? 'DEMO-B' : 'DEMO-A');
+    form.set('studentId', owner.id === student.id ? 'DEMO-B' : 'DEMO-I');
     form.set('email', owner.email);
     form.set('positionId', position);
     form.set('statement', statement);
@@ -89,6 +88,7 @@ export async function seedWorkflow(server, base, seed, checkOnly, accounts) {
   ] });
   assert.deepEqual(schedule.rows.map(row => row.status),
     ['Conflict', 'Conflict', 'Proposed', 'Unassigned', 'Proposed', 'Proposed']);
+  for (const id of ['u-studenta', 'u-studentc']) assert.deepEqual(await applications(id), []);
   assert.deepEqual((await applications(student.id)).map(app => app.status), ['rejected', 'shortlisted', 'submitted']);
   const pending = (await applications('u-exec')).filter(app => app.status === 'submitted');
   assert.deepEqual(pending.map(app => app.id), ['A11', 'A12']);
