@@ -49,7 +49,7 @@ scheduleRouter.get('/', async (req, res) => {
 });
 
 scheduleRouter.post('/generate', async (req, res) => {
-  const { date, start, end, duration } = jsonBody(req);
+  const { date, start, end, duration, selectedDay } = jsonBody(req);
   const result = await transaction(async (db) => {
     const ctx = await context(db);
     locked(ctx.state);
@@ -57,16 +57,25 @@ scheduleRouter.post('/generate', async (req, res) => {
     if (ctx.schedule || tag) requireScheduleRevision(tag, answer(ctx), fail);
     const fields = {};
     if (!isDate(date) || date <= ctx.state.row.closes_at.slice(0, 10)) fields.date = 'Choose a date after applications close.';
+    if (ctx.setup.interviewDates && date !== ctx.setup.interviewDate) fields.date = 'Use the first configured interview day.';
+    if (selectedDay !== undefined && !ctx.setup.interviewDates?.includes(selectedDay)) {
+      fields.selectedDay = 'Choose a configured interview day.';
+    }
+    if (selectedDay && ctx.schedule && (start !== ctx.schedule.start || end !== ctx.schedule.end || duration !== ctx.schedule.duration)) {
+      fields.selectedDay = 'Change the shared window and duration in All days.';
+    }
     if (!isTime(start)) fields.start = 'Enter a valid start time.';
     if (!isTime(end) || (isTime(start) && end <= start)) fields.end = 'End must follow start.';
     if (!durations.includes(duration)) fields.duration = 'Choose 15, 20 or 30 minutes.';
     validate(fields);
     if (!ctx.applications.some((app) => app.status === 'shortlisted')) fail(409, 'no_shortlist', 'Shortlist an application first.');
     await store.setDuration(db, duration);
-    await setInterviewDate(db, date);
+    if (!ctx.setup.interviewDates) await setInterviewDate(db, date);
     const setup = { ...ctx.setup, interviewDate: date, duration };
-    const schedule = { date, start, end, duration, status: 'draft', rows: [] };
-    const rows = generateRows(schedule, ctx.applications, setup);
+    const kept = selectedDay && ctx.schedule
+      ? ctx.schedule.rows.filter(row => row.start && !row.start.startsWith(selectedDay + 'T')) : [];
+    const schedule = { date, start, end, duration, status: 'draft', rows: kept };
+    const rows = generateRows(schedule, ctx.applications, setup, selectedDay);
     await store.saveSchedule(db, { ...schedule, rows });
     return { schedule: scheduleView(schedule, rows), setup };
   });
@@ -80,7 +89,10 @@ function rowErrors(rows, draftRows, setup) {
   const fields = {};
   for (const { start, interviewerId, roomId } of rows) {
     if (start === null && interviewerId === null && roomId === null) continue;
-    if (!isTime(start)) fields.start = 'Choose a valid start time.';
+    const valid = setup.interviewDates
+      ? typeof start === 'string' && setup.interviewDates.includes(start.slice(0, 10)) && start[10] === 'T' && isTime(start.slice(11))
+      : isTime(start);
+    if (!valid) fields.start = 'Choose a valid start time.';
     if (!setup.interviewers.some((person) => person.id === interviewerId)) fields.interviewerId = 'Select an interviewer.';
     if (!setup.rooms.some((room) => room.id === roomId)) fields.roomId = 'Select a room.';
   }
@@ -141,7 +153,7 @@ scheduleRouter.post('/complete', async (req, res) => {
     if (!state.confirmed || state.interviewsComplete) {
       fail(409, 'completion_unavailable', 'Confirm the schedule before marking interviews complete.');
     }
-    await store.completeInterviews(db, schedule.date + 'T' + schedule.end);
+    await store.completeInterviews(db, (state.row.interview_dates?.at(-1) ?? schedule.date) + 'T' + schedule.end);
   });
   res.json({ completed: true });
 });

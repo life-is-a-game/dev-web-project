@@ -5,7 +5,8 @@ import { endTime } from './scheduling.js';
 export function interviewOf(row) {
   if (row.schedule_status !== 'confirmed' || !row.start_time || !row.interviewer_id || !row.room_id) return null;
   return {
-    date: row.schedule_date, start: row.start_time, end: endTime(row.start_time, row.schedule_duration),
+    date: row.start_time.length > 5 ? row.start_time.slice(0, 10) : row.schedule_date,
+    start: row.start_time.slice(-5), end: endTime(row.start_time.slice(-5), row.schedule_duration),
     room: row.room_name, interviewer: row.interviewer_name, interviewerId: row.interviewer_id,
   };
 }

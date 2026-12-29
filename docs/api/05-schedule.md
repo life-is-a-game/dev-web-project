@@ -422,3 +422,12 @@ Content-Type: application/json
 - 2026-12-07 — PA#4: the file starts with the requests that build its state on a fresh seed: shortlist A01 and A02 and reject Student B's A09.
 - 2026-12-14 — Draft revision checks prevent stale Executive tabs from overwriting or confirming a changed schedule.
 - 2026-12-28 — Generating sets `interviewDate` of the setup (see 03-setup.md).
+
+## 2026-12-29 Regenerating one day
+
+For a multi-day schedule, POST /api/schedule/generate accepts optional selectedDay (YYYY-MM-DD).
+The date field remains the first configured date. A selectedDay must be in interviewDates.
+The first generation sets the shared window and duration. A single-day regeneration keeps these
+parameters and all other days' saved assignments. Unassigned candidates may fill available slots
+on the selected day. Omitting selectedDay regenerates the whole schedule. The response, revision,
+save and confirmation always cover the full campaign.

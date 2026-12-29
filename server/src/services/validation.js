@@ -66,6 +66,10 @@ export function campaignErrors(draft, publish, now = '', keptOpening = null) {
 
 export function setupErrors(body, setup, positions, closesAt) {
   const errors = {};
+  if (body.interviewDates !== undefined && (!uniqueList(body.interviewDates, 31,
+    (day) => isDate(day) && day > closesAt.slice(0, 10)) || !body.interviewDates.length)) {
+    errors.interviewDates = 'Choose 1–31 distinct days after applications close.';
+  }
   // Left out, the date stays; null clears it.
   if (body.interviewDate != null && (!isDate(body.interviewDate) || body.interviewDate <= closesAt.slice(0, 10))) {
     errors.interviewDate = 'Choose a date after applications close.';

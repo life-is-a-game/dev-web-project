@@ -77,7 +77,10 @@ function displayName(name) {
   return /\.pdf$/i.test(last) ? last : last + '.pdf';
 }
 
-function fieldErrors(data, file, clubSlots, cvRequired = true) {
+function fieldErrors(data, file, campaign, cvRequired = true) {
+  const clubSlots = new Set(campaign.interview_dates
+    ? campaign.interview_dates.flatMap(day => campaign.slots.map(time => day + 'T' + time))
+    : campaign.slots);
   const fields = {};
   for (const [key, limit] of [['studentId', 40], ['name', 120]]) {
     if (!textValid(data[key], limit)) fields[key] = 'Enter text up to ' + limit + ' characters.';
@@ -88,7 +91,7 @@ function fieldErrors(data, file, clubSlots, cvRequired = true) {
   }
   let slots = null;
   try { slots = typeof data.slots === 'string' ? JSON.parse(data.slots) : null; } catch { slots = null; }
-  if (!uniqueList(slots, 96, (time) => clubSlots.includes(time)) || !slots.length) fields.slots = 'Choose at least one club slot.';
+  if (!uniqueList(slots, clubSlots.size, (time) => clubSlots.has(time)) || !slots.length) fields.slots = 'Choose at least one club slot.';
   // Only the content and the size decide: the name and the declared type are not trusted.
   const isPdf = file && file.size <= maxCvBytes &&
     file.buffer.subarray(0, 5).toString('latin1') === '%PDF-';
@@ -109,7 +112,7 @@ applicationsRouter.post('/', requireRole('applicant'), readForm, async (req, res
       const existing = await store.findOwnApplication(db, user.id, data.positionId);
       if (existing) fail(409, 'duplicate', 'You already applied for this position.', {}, { id: existing });
       if (!state.accepting) fail(409, 'closed', 'Applications are closed.');
-      const { fields, slots } = fieldErrors(data, req.file, state.row.slots);
+      const { fields, slots } = fieldErrors(data, req.file, state.row);
       validate(fields);
       const newId = await store.nextApplicationId(db);
       await store.insertApplication(db, {
@@ -150,7 +153,7 @@ applicationsRouter.put('/:id', requireRole('applicant'), requireOwner, readForm,
       const { state, row } = await lockedApplication(db, req.params.id);
       if (row.status !== 'submitted') fail(409, 'reviewed', 'This application has been reviewed and can no longer be changed.');
       if (!state.accepting) fail(409, 'closed', 'Applications are closed.');
-      const { fields, slots } = fieldErrors(data, req.file, state.row.slots, false);
+      const { fields, slots } = fieldErrors(data, req.file, state.row, false);
       validate(fields);
       await store.updateApplication(db, row.id, {
         studentId: data.studentId, name: data.name, email: data.email, statement: data.statement, slots,

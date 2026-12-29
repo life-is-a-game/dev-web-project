@@ -22,7 +22,9 @@ const chrome = [process.env.PROGRAMFILES, process.env.LOCALAPPDATA, process.env[
 const browserEnv = { ...process.env };
 const screens = {
   'u-exec': 'executive/review',
+  'u-studenta': 'applicant/applications',
   'u-studentb': 'applicant/applications',
+  'u-studentc': 'applicant/applications',
   'u-content': 'interviewer',
   'u-comms': 'interviewer',
 };
@@ -66,9 +68,22 @@ async function run() {
     process.env.JWT_SECRET = randomBytes(48).toString('hex');
     process.env.APP_NOW = '2026-11-18T09:00';
     ({ pool } = await import('../../server/src/db/pool.js'));
-    const { runSeed } = await import('../../server/src/db/seed.js');
+    const { readSeed, runSeed } = await import('../../server/src/db/seed.js');
     const { createApp } = await import('../../server/src/app.js');
-    await runSeed();
+    const data = await readSeed();
+    if (seed === 'demo') {
+      // Keep the scheduling examples while leaving A and C free to apply live.
+      for (const [owner, letter] of [['u-studenta', 'i'], ['u-studentc', 'j']]) {
+        const id = 'u-student' + letter;
+        const name = 'Student ' + letter.toUpperCase();
+        const email = 'student' + letter + '@clubflow.test';
+        data.users.push({ id, name, email, role: 'applicant', password: randomBytes(24).toString('hex') });
+        for (const app of data.applications.filter(app => app.ownerId === owner)) {
+          Object.assign(app, { ownerId: id, name, email, studentId: 'DEMO-' + letter.toUpperCase(), cvName: 'student-' + letter + '.pdf' });
+        }
+      }
+    }
+    await runSeed(data);
     const app = createApp();
     const tickets = new Map();
     server.on('request', (req, res) => {
@@ -90,7 +105,7 @@ async function run() {
     if (!home.ok || !(await home.text()).includes('id="root"') || !(await campaign.json()).accepting) {
       throw new Error('Check the build and campaign seed.');
     }
-    const sessions = await seedWorkflow(server, base, seed, checkOnly, Object.keys(screens));
+    const sessions = await seedWorkflow(server, base, seed, checkOnly, Object.keys(screens), data.users);
     if (!manual || checkOnly) {
       for (const session of sessions) tickets.set('/' + randomBytes(24).toString('hex'), session);
       setTimeout(() => tickets.clear(), 60000).unref();

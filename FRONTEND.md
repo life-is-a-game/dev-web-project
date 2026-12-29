@@ -26,6 +26,7 @@ The PA#3 mock in `mock/` still follows the PA#3 contract and still runs with `no
 | exec | Executive | exec@clubflow.test | exec-demo |
 | studentA | Applicant | studenta@clubflow.test | studenta-demo |
 | studentB | Applicant | studentb@clubflow.test | studentb-demo |
+| studentC | Applicant | studentc@clubflow.test | studentc-demo |
 | int-content | Interviewer | content@clubflow.test | content-demo |
 | int-comms | Interviewer | comms@clubflow.test | comms-demo |
 
@@ -94,3 +95,16 @@ No post of the product owners is cited: where the brief leaves room, the choices
 - Filters of the review list are kept while the screen is open, not after a reload.
 - A note that was not saved is kept while the review screen is open; leaving the screen drops it. The same holds for unsaved schedule edits.
 - The checks ran in Chrome only; no screen reader was used.
+
+### Multiple interview days
+
+In Interview setup choose Individual days for nonconsecutive dates or Consecutive days
+for an inclusive range. Choose up to 31 days after the closing day. Save interview setup.
+Applicants select times separately under each date. Club and interviewer hours repeat daily.
+Adding days preserves existing assignments. Removing a day from a multi-day schedule clears the draft.
+Regenerate it after saving. Existing time-only choices keep their announced day, or use the
+first selected day if none was announced. Removed days cannot be scheduled.
+
+In Interview Scheduling, select an interview day to view or regenerate just that day.
+All days shows unassigned applications and allows changing the shared time window.
+Regenerating all days replaces the full draft. Save manual edits before regenerating.

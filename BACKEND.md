@@ -1579,3 +1579,10 @@ No post of the product owners is cited: where the brief and the rubric leave roo
 - There is no sign-up, password change or sign-out endpoint: accounts come from the seed, and signing out is done by the front end forgetting the token (the contract says so).
 - One campaign (`fall26`) and one interview day per campaign, as in the brief's example.
 - The PA#3 mock in `mock/` still follows the PA#3 contract; it is not the PA#4 back end.
+
+### Upgrade an existing database for multiple interview dates
+
+Before starting the updated API against an existing ClubFlow database, apply
+[server/db/multi-day.sql](server/db/multi-day.sql) once with psql or pgAdmin.
+It adds a nullable column and keeps existing data. Do not run seed against data
+you need to keep. Fresh demo databases already include the column.

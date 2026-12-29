@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { API, applicationPath, useSession } from './api';
 import { ApplicationFacts } from './applicant';
 import { ActionLink, dateLabel, Empty, Feedback, Field, Form, Page, Panel, Remote, Status, useAction } from './ui';
-import { applicantConflicts, interviewState, sameApplicant } from '../domain/assignments';
+import { applicantConflicts, chosenInterviewer, interviewState, sameApplicant } from '../domain/assignments';
 import { downloadCsv, normalize } from '../domain/utils';
 
 // The interview as saved in the schedule, so that a resolved conflict shows here too.
@@ -14,7 +14,15 @@ function SavedInterview({ app, schedule }) {
     {interview.reason && <><br /><span className="muted">{interview.reason}</span></>}</>;
 }
 
-function ReviewDetails({ data, applications, schedule, update, draft, setDraft }) {
+// Chosen by the position applied for; a change made in Interview Scheduling replaces it.
+function Interviewer({ app, schedule, setup, applications }) {
+  const chosen = chosenInterviewer(app, schedule, setup, applications);
+  if (!chosen) return <span className="muted">—</span>;
+  if (!chosen.name) return <span className="muted">{chosen.reason}</span>;
+  return <>{chosen.name}{!chosen.scheduled && <><br /><span className="muted">Auto-selected</span></>}</>;
+}
+
+function ReviewDetails({ data, applications, schedule, setup, update, draft, setDraft }) {
   const { request } = useSession();
   const [app, setApp] = useState(data.application);
   const note = draft ?? app.note;
@@ -38,6 +46,7 @@ function ReviewDetails({ data, applications, schedule, update, draft, setDraft }
   }
   return <>
     <ApplicationFacts app={app} />
+    <p><strong>Interviewer</strong><br /><Interviewer app={app} schedule={schedule} setup={setup} applications={applications} /></p>
     <p><strong>Interview schedule</strong><br /><SavedInterview app={app} schedule={schedule} /></p>
     {conflicts.length > 0 ? <p className="state error" id="shortlist-locked" role="status">
       Shortlisting is locked: {app.name} has a schedule conflict in {names(conflicts)}.{' '}
@@ -62,19 +71,21 @@ function ReviewDetails({ data, applications, schedule, update, draft, setDraft }
 }
 
 const pageSize = 5;
-function ReviewList({ data, savedSchedule }) {
+function ReviewList({ data, saved }) {
   const { request } = useSession();
   const [applications, setApplications] = useState(data.applications);
-  const [schedule, setSchedule] = useState(savedSchedule);
+  const [schedule, setSchedule] = useState(saved.schedule);
+  const [setup, setSetup] = useState(saved.setup);
   const latest = useRef(0);
   // Read both again, so that the list follows changes saved in Interview Scheduling. A failed read keeps what is shown.
   const refresh = useCallback(async () => {
     const turn = ++latest.current;
     try {
-      const [list, saved] = await Promise.all([request(API.applications), request(API.schedule)]);
+      const [list, latestSchedule] = await Promise.all([request(API.applications), request(API.schedule)]);
       if (turn !== latest.current) return;
       setApplications(list.applications);
-      setSchedule(saved.schedule);
+      setSchedule(latestSchedule.schedule);
+      setSetup(latestSchedule.setup);
     } catch { /* The next focus or decision reads again. */ }
   }, [request]);
   // Coming back from another tab or window.
@@ -152,10 +163,11 @@ function ReviewList({ data, savedSchedule }) {
         </div>
         {shown.length ? <div className="table-wrap" tabIndex={0} role="region" aria-label="Application review table">
           <table><caption>{filtered.length} matching applications</caption><thead><tr>
-            <th scope="col">Application</th><th scope="col">Position</th><th scope="col">Received</th><th scope="col">Status</th><th scope="col">Interview</th><th scope="col">Action</th>
+            <th scope="col">Application</th><th scope="col">Position</th><th scope="col">Received</th><th scope="col">Status</th><th scope="col">Interviewer</th><th scope="col">Interview</th><th scope="col">Action</th>
           </tr></thead><tbody>{shown.map((app) => <tr key={app.id}>
             <td><Link to={'?application=' + app.id} aria-current={id === app.id ? 'true' : undefined}>{app.id} · {app.name}</Link></td>
             <td>{app.position}</td><td>{dateLabel(app.submittedAt)}</td><td><Status value={app.status} /></td>
+            <td><Interviewer app={app} schedule={schedule} setup={setup} applications={applications} /></td>
             <td><SavedInterview app={app} schedule={schedule} /></td>
             <td><Link to={'?application=' + app.id} aria-label={'Review ' + app.id}>Review</Link></td>
           </tr>)}</tbody></table>
@@ -170,7 +182,7 @@ function ReviewList({ data, savedSchedule }) {
         <div className="actions">
           <h2 id="review-detail" ref={drawerTitle} tabIndex={-1}>Review {id}</h2><ActionLink secondary to="/executive/review">Close details</ActionLink>
         </div>
-        <Remote paths={[applicationPath(id)]}>{(details) => <ReviewDetails key={id} data={details} applications={applications} schedule={schedule}
+        <Remote paths={[applicationPath(id)]}>{(details) => <ReviewDetails key={id} data={details} applications={applications} schedule={schedule} setup={setup}
           draft={drafts[id]} setDraft={(text) => setDrafts((previous) => ({ ...previous, [id]: text }))}
           update={(updated) => {
             setApplications((previous) => previous.map((app) => app.id === updated.id ? updated : app));
@@ -184,6 +196,6 @@ function ReviewList({ data, savedSchedule }) {
 
 export function Review() {
   return <Page title="Application Review" label="Executive">
-    <Remote paths={[API.applications, API.schedule]}>{(data, { schedule }) => <ReviewList data={data} savedSchedule={schedule} />}</Remote>
+    <Remote paths={[API.applications, API.schedule]}>{(data, saved) => <ReviewList data={data} saved={saved} />}</Remote>
   </Page>;
 }

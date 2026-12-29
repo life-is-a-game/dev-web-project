@@ -61,6 +61,9 @@ campaignRouter.post('/publish', async (req, res) => {
       validate({ positions: 'Keep positions that already have applications.' });
     }
     const draft = draftFrom(body);
+    if (state.row.interview_dates && draft.closesAt.slice(0, 10) >= state.row.interview_date) {
+      await store.dropDraftSchedule(db);
+    }
     await store.publish(db, draft);
     return draftAnswer(await store.loadState(db), draft);
   });
@@ -98,9 +101,14 @@ setupRouter.put('/', requireRole('executive'), async (req, res) => {
     const current = await store.loadSetup(db, state);
     const positions = (await store.publishedCampaign(db, state)).positions;
     validate(setupErrors(body, current, positions, state.row.closes_at));
-    if (body.duration !== current.duration) await store.dropDraftSchedule(db);
+    const dates = body.interviewDates?.sort() ?? (body.interviewDate === undefined ? current.interviewDates : undefined);
+    const multi = dates?.length > 1 ? dates : undefined;
+    const previousDays = current.interviewDates ?? [current.interviewDate];
+    const removedDay = (multi || current.interviewDates) && previousDays.some(day => !multi?.includes(day));
+    if (body.duration !== current.duration || removedDay) await store.dropDraftSchedule(db);
+    if (multi && !current.interviewDates) await store.dateExistingSlots(db, current.interviewDate ?? multi[0]);
     await store.saveSetup(db, body);
-    if (body.interviewDate !== undefined) await store.setInterviewDate(db, body.interviewDate);
+    if (dates || body.interviewDate !== undefined) await store.setInterviewDate(db, dates?.[0] ?? body.interviewDate, multi);
     return { setup: await store.loadSetup(db, await store.loadState(db)), confirmed: state.confirmed };
   });
   res.json(answer);

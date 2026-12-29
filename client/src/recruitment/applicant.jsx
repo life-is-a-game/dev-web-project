@@ -1,3 +1,4 @@
+import { selectedSlots } from '../domain/assignments';
 import { useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { API, applicationPath, useSession } from './api';
@@ -12,7 +13,7 @@ function ApplyForm({ position, campaign, setup, existing }) {
   const action = useAction();
   const [form, setForm] = useState(() => existing ? {
     name: existing.name, studentId: existing.studentId, email: existing.email, statement: existing.statement,
-    slots: existing.slots.filter((slot) => slots.includes(slot)), cv: null,
+    slots: selectedSlots(existing, setup), cv: null,
   } : { name: user.name, studentId: '', email: '', statement: '', slots: [], cv: null });
   const wordCount = form.statement.trim().split(/\s+/).filter(Boolean).length;
   const change = (key, value) => setForm((previous) => ({ ...previous, [key]: value }));
@@ -71,11 +72,13 @@ function ApplyForm({ position, campaign, setup, existing }) {
       {existing && <><p><strong>Current CV:</strong> {existing.cvName}. Choose a file only to replace it.</p><CvButton application={existing} /></>}
       <Field label={existing ? 'New CV (PDF, up to 5 MB, optional)' : 'CV (PDF, up to 5 MB)'} type="file" accept=".pdf,application/pdf"
         name="cv" onChange={(event) => change('cv', event.target.files[0])} />
-      <p className="state">{interviewDate ? <>Interviews take place on <strong>{interviewDate}</strong>, after applications close.</> :
-        'The club has not announced the interview date yet. The times below are on that one day.'}{' '}
-        Each interview takes {duration} minutes. Choose every start time you can attend.</p>
-      <Choices legend={'Interview availability' + (interviewDate ? ' on ' + interviewDate : '')} selected={form.slots} items={choices(slots)}
-        name="slots" change={(value) => change('slots', value)} />
+      <p className="state">Each interview takes {duration} minutes. Select every day and time you can attend.
+        {!interviewDate && ' The club has not announced the interview date yet.'}</p>
+      {(setup.interviewDates ?? [interviewDate]).map(day =>
+        <Choices key={day ?? 'pending'} legend={day ? 'Available on ' + day : 'Interview availability'}
+          selected={form.slots} items={setup.interviewDates
+            ? slots.map(time => ({ value: day + 'T' + time, label: time })) : choices(slots)}
+          name="slots" change={(value) => change('slots', value)} />)}
     </Panel>
     <Feedback action={action} />
     <div className="actions">
@@ -145,7 +148,7 @@ export function ApplicationFacts({ app }) {
       <div><dt>Screening</dt><dd><Status value={app.status} /></dd></div>
     </dl>
     <p><strong>Motivation</strong><br />{app.statement}</p>
-    <p><strong>Availability</strong><br />{app.slots.join(', ') || 'No availability to display'}</p>
+    <p><strong>Availability</strong><br />{app.slots.map(slot => slot.replace('T', ' ')).join(', ') || 'No availability to display'}</p>
     <CvButton application={app} />
   </>;
 }
