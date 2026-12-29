@@ -153,7 +153,9 @@ Content-Type: application/json
 This extension supersedes the single-day rule above when multiple dates are set.
 PUT /api/setup accepts interviewDates, a list of distinct YYYY-MM-DD dates after closing (up to 31).
 The server sorts dates and returns interviewDate as the first day and interviewDates for multiple days.
-Sending a single interviewDate restores single-day mode. Changing a multi-day list invalidates the draft.
+Sending a single interviewDate restores single-day mode. Adding days preserves existing assignments. Removing days from a multi-day list invalidates the draft.
 Club and interviewer HH:mm slots repeat each day. Applications submit selected pairs as YYYY-MM-DDTHH:mm
 in slots. Schedule rows use that same format for start. Generation uses the first date and searches all days.
 Only rows on the same day can overlap. Confirmed interviews expose separate date and start fields as before.
+
+2026-12-29 — Adding interview days keeps the saved draft and the dates of its assignments.
