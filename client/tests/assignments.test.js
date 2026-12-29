@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { applicantConflicts, freeAssignments, interviewState, sameApplicant } from '../src/domain/assignments.js';
+import { applicantConflicts, chosenInterviewer, freeAssignments, interviewState, sameApplicant } from '../src/domain/assignments.js';
 
 const slots = ['09:00', '09:20', '09:40', '10:00', '10:20'];
 const setup = {
@@ -72,4 +72,33 @@ test('Application review reads the saved interview of a shortlisted application'
   assert.equal(state('A01', 'shortlisted', { ...saved, status: 'confirmed' }).status, 'Confirmed');
   assert.equal(state('A01', 'rejected'), null);
   assert.equal(state('A01', 'shortlisted', null), null);
+});
+
+test('Application review chooses the interviewer by position until the schedule names one', () => {
+  const people = { ...setup, interviewers: [
+    { id: 'content', name: 'Mai An', positionIds: ['content'], slots: ['09:00', '09:20'] },
+    { id: 'comms', name: 'Lan Chi', positionIds: ['comms', 'design'], slots },
+    { id: 'second', name: 'Minh', positionIds: ['content'], slots },
+  ] };
+  const list = [
+    { ...app('A01', 'a', 'content', slots), status: 'shortlisted' }, { ...app('A02', 'b', 'content', ['09:00']), status: 'submitted' },
+    { ...app('A03', 'c', 'design', ['09:40']), status: 'submitted' }, { ...app('A04', 'd', 'content', ['10:20']), status: 'submitted' },
+    { ...app('A05', 'e', 'photo', slots), status: 'submitted' }, { ...app('A06', 'f', 'content', slots), status: 'rejected' },
+    { ...app('A07', 'g', 'content', ['23:00']), status: 'submitted' },
+  ];
+  const chosen = (id, saved = null) => chosenInterviewer(list.find((item) => item.id === id), saved, people, list);
+  const automatic = (name) => ({ name, scheduled: false, reason: '' });
+  assert.deepEqual(chosen('A02'), automatic('Mai An'));
+  assert.deepEqual(chosen('A03'), automatic('Lan Chi'));
+  assert.deepEqual(chosen('A04'), automatic('Minh'), 'the first one without a shared slot is passed over');
+  assert.deepEqual(chosen('A05'), { name: '', scheduled: false, reason: 'No interviewer covers this position.' });
+  assert.deepEqual(chosen('A07'), { name: '', scheduled: false, reason: 'No interviewer shares a free time with the applicant.' });
+  assert.equal(chosen('A06'), null, 'a rejected application has no interview');
+
+  const draft = { ...schedule, rows: [row('A01', '09:00', 'content', 'r1')] };
+  assert.deepEqual(chosen('A01', draft), { name: 'Mai An', scheduled: true, reason: '' });
+  assert.deepEqual(chosen('A02', draft), automatic('Minh'), 'an interviewer already busy in the draft is passed over');
+  assert.deepEqual(chosen('A01', { ...draft, rows: [row('A01', '09:00', 'second', 'r1')] }),
+    { name: 'Minh', scheduled: true, reason: '' }, 'a manual change in the schedule wins');
+  assert.deepEqual(chosen('A01', { ...draft, rows: [row('A01', null, null, null)] }), automatic('Mai An'));
 });
