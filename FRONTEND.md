@@ -26,6 +26,7 @@ The PA#3 mock in `mock/` still follows the PA#3 contract and still runs with `no
 | exec | Executive | exec@clubflow.test | exec-demo |
 | studentA | Applicant | studenta@clubflow.test | studenta-demo |
 | studentB | Applicant | studentb@clubflow.test | studentb-demo |
+| studentC | Applicant | studentc@clubflow.test | studentc-demo |
 | int-content | Interviewer | content@clubflow.test | content-demo |
 | int-comms | Interviewer | comms@clubflow.test | comms-demo |
 

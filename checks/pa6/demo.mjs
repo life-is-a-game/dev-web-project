@@ -22,7 +22,9 @@ const chrome = [process.env.PROGRAMFILES, process.env.LOCALAPPDATA, process.env[
 const browserEnv = { ...process.env };
 const screens = {
   'u-exec': 'executive/review',
+  'u-studenta': 'applicant/applications',
   'u-studentb': 'applicant/applications',
+  'u-studentc': 'applicant/applications',
   'u-content': 'interviewer',
   'u-comms': 'interviewer',
 };

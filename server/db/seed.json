@@ -135,7 +135,7 @@
       "email": "studentc@clubflow.test",
       "name": "Student C",
       "role": "applicant",
-      "password": null
+      "password": "studentc-demo"
     },
     {
       "id": "u-studentd",
