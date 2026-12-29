@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { API, useSession } from './api';
 import { ActionLink, dateLabel, Empty, Feedback, Field, Form, Page, Panel, Remote, Status, useAction } from './ui';
-import { freeAssignments } from '../domain/assignments';
+import { freeAssignments, interviewSlots } from '../domain/assignments';
 import { downloadCsv } from '../domain/utils';
 
 function endTime(time, duration) {
-  const [hours, minutes] = time.split(':').map(Number);
+  const [hours, minutes] = time.slice(-5).split(':').map(Number);
   const end = hours * 60 + minutes + duration;
   return end < 1440 ? String(Math.floor(end / 60)).padStart(2, '0') + ':' + String(end % 60).padStart(2, '0') : '23:59';
 }
@@ -21,7 +21,7 @@ function AssignmentEditor({ row, setup, free, unresolved, apply, cancel, action,
     start: row.start ?? '', interviewerId: row.interviewerId ?? '', roomId: row.roomId ?? '',
   }));
   const change = (key, value) => setForm((previous) => ({ ...previous, [key]: value }));
-  const label = ({ start, interviewerId, roomId }) => [start, setup.interviewers.find((person) => person.id === interviewerId).name,
+  const label = ({ start, interviewerId, roomId }) => [start.replace('T', ' '), setup.interviewers.find((person) => person.id === interviewerId).name,
     setup.rooms.find((room) => room.id === roomId).name].join(' · ');
   const chosen = free.findIndex((option) => Object.keys(form).every((key) => option[key] === form[key]));
   function choose(index) {
@@ -53,7 +53,7 @@ function AssignmentEditor({ row, setup, free, unresolved, apply, cancel, action,
         <Field as="select" label="Assignment start" value={form.start} name="start"
           onChange={(event) => change('start', event.target.value)}>
           <option value="">Choose a start</option>
-          {setup.slots.map((slot) => <option key={slot}>{slot}</option>)}
+          {interviewSlots(setup).map((slot) => <option key={slot} value={slot}>{slot.replace('T', ' ')}</option>)}
         </Field>
         <Field as="select" label="Interviewer" value={form.interviewerId} name="interviewerId"
           onChange={(event) => change('interviewerId', event.target.value)}>
@@ -92,6 +92,7 @@ function ScheduleEditor({ data, campaign, accepting: initiallyAccepting, applica
     date: setup.interviewDate ?? nextDay(campaign.closesAt), start: setup.slots[0] ?? '',
     end: setup.slots.length ? endTime(setup.slots.at(-1), setup.duration) : '', duration: setup.duration,
   });
+  const [selectedDay, setSelectedDay] = useState('');
   const [editing, setEditing] = useState(null);
   const [unresolved, setUnresolved] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -105,10 +106,12 @@ function ScheduleEditor({ data, campaign, accepting: initiallyAccepting, applica
     return () => window.removeEventListener('beforeunload', warn);
   }, [edited]);
   const rows = schedule?.rows ?? [];
+  const visibleRows = selectedDay ? rows.filter(row => row.start?.startsWith(selectedDay + 'T')) : rows;
   const confirmed = schedule?.status === 'confirmed';
   const stale = [action.error, rowAction.error].some((error) =>
     ['schedule_changed', 'schedule_revision_required', 'not_found'].includes(error?.code));
   const disabled = confirmed || stale || action.pending || rowAction.pending;
+  const sharedLocked = disabled || Boolean(selectedDay && schedule);
   const counts = Object.fromEntries(statuses.map((status) =>
     [status, rows.filter((row) => row.status === status).length]));
   const editRow = rows.find((row) => row.applicationId === editing);
@@ -137,14 +140,14 @@ function ScheduleEditor({ data, campaign, accepting: initiallyAccepting, applica
     if (!form.end || (form.start && form.end <= form.start)) errors.end = 'End must follow start.';
     if (Object.keys(errors).length) return action.invalid(errors);
     action.run(async () => {
-      const value = await scheduleRequest('generate', form);
+      const value = await scheduleRequest('generate', selectedDay ? { ...form, selectedDay } : form);
       setSchedule(value.schedule);
       setSetup(value.setup);
       setRevision(value.etag);
       setEdited(false);
       setEditing(null);
       setConfirming(false);
-    }, 'Interview draft generated.');
+    }, selectedDay ? 'Draft generated for ' + selectedDay + '.' : 'Interview draft generated.');
   }
   function openEditor(id) {
     setUnresolved(false);
@@ -191,7 +194,7 @@ function ScheduleEditor({ data, campaign, accepting: initiallyAccepting, applica
   function exportSchedule() {
     downloadCsv('clubflow-schedule.csv', [
       ['Application', 'Applicant', 'Position', 'Date', 'Start', 'End', 'Interviewer', 'Room', 'Status', 'Reason', 'Conflicts'],
-      ...rows.map((row) => [row.applicationId, row.name, row.position, schedule.date, row.start,
+      ...rows.map((row) => [row.applicationId, row.name, row.position, row.start?.length > 5 ? row.start.slice(0, 10) : schedule.date, row.start?.slice(-5),
         row.start && endTime(row.start, duration), interviewerName(row.interviewerId), roomName(row.roomId),
         confirmed ? 'Confirmed' : row.status, row.reason, row.conflicts.join(', ')]),
     ]);
@@ -206,35 +209,52 @@ function ScheduleEditor({ data, campaign, accepting: initiallyAccepting, applica
     <Panel>
       <h2>Scheduling parameters</h2>
       <Form action={action} onSubmit={generate}>
+        {setup.interviewDates ? <>
+          <Field as="select" name="selectedDay" label="Interview day" value={selectedDay}
+            disabled={action.pending || rowAction.pending} onChange={event => {
+              const day = event.target.value;
+              setSelectedDay(day);
+              setEditing(null);
+              setConfirming(false);
+              if (day && schedule) setForm({ date: schedule.date, start: schedule.start, end: schedule.end, duration: schedule.duration });
+            }}>
+            <option value="">All days</option>
+            {setup.interviewDates.map(day => <option key={day}>{day}</option>)}
+          </Field>
+          <p className="muted">{selectedDay
+            ? 'Only this day will be generated. Unassigned applications are listed under All days.'
+            : 'Generation replaces assignments across all days. Choose a day to update it separately.'}</p>
+        </> : <p>Interview day: {form.date}. <ActionLink secondary to="/executive/setup">Set interview days</ActionLink></p>}
         <div className="grid">
-          {[['date', 'Interview date', 'date'], ['start', 'Window start', 'time'], ['end', 'Window end', 'time']]
-            .map(([key, label, type]) => <Field key={key} label={label} type={type} value={form[key]} disabled={disabled}
+          {[['start', 'Window start'], ['end', 'Window end']]
+            .map(([key, label]) => <Field key={key} label={label} type="time" value={form[key]} disabled={sharedLocked}
               name={key} onChange={(event) => setForm({ ...form, [key]: event.target.value })} />)}
-          <Field as="select" label="Interview duration" value={form.duration} disabled={disabled} name="duration"
+          <Field as="select" label="Interview duration" value={form.duration} disabled={sharedLocked} name="duration"
             onChange={(event) => setForm({ ...form, duration: Number(event.target.value) })}>
             {[15, 20, 30].map((item) => <option value={item} key={item}>{item} minutes</option>)}
           </Field>
         </div>
         <div className="actions">
-          <button type="submit" disabled={disabled || !setup.slots.length}>{schedule ? 'Regenerate schedule' : 'Generate draft'}</button>
+          <button type="submit" disabled={disabled || edited || !setup.slots.length}>
+            {schedule ? 'Regenerate' : 'Generate'} {selectedDay || (setup.interviewDates ? 'all days' : schedule ? 'schedule' : 'draft')}</button>
           {!confirmed && <ActionLink secondary to="/executive/setup">Change slots, interviewers or rooms</ActionLink>}
         </div>
       </Form>
     </Panel>
     <dl className="metrics">
-      {[['Interviews', rows.length], ...statuses.map((status) => [status, counts[status]])].map(([label, count]) =>
+      {[['Interviews', visibleRows.length], ...statuses.map((status) => [status, visibleRows.filter(row => row.status === status).length])].map(([label, count]) =>
         <div key={label}><dt>{confirmed && label === 'Proposed' ? 'Confirmed' : label}</dt><dd>{count}</dd></div>)}
     </dl>
-    {!rows.length ? <Empty>{schedule ? 'No assignments in this draft.' :
+    {!visibleRows.length ? <Empty>{selectedDay ? 'No interviews scheduled for ' + selectedDay + '.' : schedule ? 'No assignments in this draft.' :
       'No schedule yet. Shortlist an application and generate a draft.'}</Empty> : <Panel>
       <h2>Interview assignments</h2>
       <div className="table-wrap" tabIndex={0} role="region" aria-label="Interview assignment table">
-        <table><caption>{schedule.date} · {rows.length} applications</caption><thead><tr>
+        <table><caption>{selectedDay || setup.interviewDates?.join(', ') || schedule.date} · {visibleRows.length} applications</caption><thead><tr>
           <th scope="col">Application</th><th scope="col">Time</th><th scope="col">Interviewer</th>
           <th scope="col">Room</th><th scope="col">Status</th>{!confirmed && <th scope="col">Action</th>}
-        </tr></thead><tbody>{rows.map((row) => <tr key={row.applicationId}>
+        </tr></thead><tbody>{visibleRows.map((row) => <tr key={row.applicationId}>
           <td><strong>{row.applicationId} · {row.name}</strong><br />{row.position}</td>
-          <td>{row.start ? row.start + '–' + endTime(row.start, duration) : '—'}</td>
+          <td>{row.start ? row.start.replace('T', ' ') + '–' + endTime(row.start, duration) : '—'}</td>
           <td>{interviewerName(row.interviewerId)}</td><td>{roomName(row.roomId)}</td>
           <td><Status value={confirmed ? 'Confirmed' : row.status} />
             {row.reason && <p>{row.reason}</p>}</td>
@@ -248,15 +268,15 @@ function ScheduleEditor({ data, campaign, accepting: initiallyAccepting, applica
     {editRow && !confirmed && <AssignmentEditor key={editing} row={editRow} setup={setup} action={rowAction}
       free={freeAssignments(editing, schedule, setup, applications)} unresolved={unresolved}
       apply={assign} cancel={() => setEditing(null)} disabled={disabled} />}
-    {edited && <p className="state">Your changes are not saved yet. Leaving this page discards them.</p>}
+    {edited && <p className="state">Save Changes before regenerating. Leaving this page discards unsaved changes.</p>}
     {schedule && <div className="actions">
-      <button type="button" className="secondary" disabled={!rows.length} onClick={exportSchedule}>Export schedule CSV</button>
+      <button type="button" className="secondary" disabled={!rows.length} onClick={exportSchedule}>Export full schedule CSV</button>
       <button type="button" className="secondary" disabled={disabled} onClick={save}>Save Changes</button>
       <button type="button" disabled={disabled} aria-expanded={confirming} onClick={() => setConfirming(!confirming)}>Approve &amp; Confirm Schedule</button>
     </div>}
     {confirming && <Panel>
-      <h2>Confirmation summary</h2>
-      <p>{schedule.date}, {duration} minutes each. {rows.length} interviews: {counts.Proposed} proposed, {counts.Conflict} in
+      <h2>Confirmation summary · All days</h2>
+      <p>{setup.interviewDates?.join(', ') ?? schedule.date}, {duration} minutes each. {rows.length} interviews: {counts.Proposed} proposed, {counts.Conflict} in
         conflict, {counts.Unassigned} unassigned.</p>
       {blockers.length > 0 && <><p><strong>This blocks the confirmation:</strong></p>
         <ul>{blockers.map((text) => <li key={text}>{text}</li>)}</ul></>}
