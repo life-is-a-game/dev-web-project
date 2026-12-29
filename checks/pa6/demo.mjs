@@ -72,16 +72,7 @@ async function run() {
     const { createApp } = await import('../../server/src/app.js');
     const data = await readSeed();
     if (seed === 'demo') {
-      // Keep the scheduling examples while leaving A and C free to apply live.
-      for (const [owner, letter] of [['u-studenta', 'i'], ['u-studentc', 'j']]) {
-        const id = 'u-student' + letter;
-        const name = 'Student ' + letter.toUpperCase();
-        const email = 'student' + letter + '@clubflow.test';
-        data.users.push({ id, name, email, role: 'applicant', password: randomBytes(24).toString('hex') });
-        for (const app of data.applications.filter(app => app.ownerId === owner)) {
-          Object.assign(app, { ownerId: id, name, email, studentId: 'DEMO-' + letter.toUpperCase(), cvName: 'student-' + letter + '.pdf' });
-        }
-      }
+      data.applications = data.applications.filter(app => app.ownerId === 'u-studentb');
     }
     await runSeed(data);
     const app = createApp();
@@ -105,7 +96,7 @@ async function run() {
     if (!home.ok || !(await home.text()).includes('id="root"') || !(await campaign.json()).accepting) {
       throw new Error('Check the build and campaign seed.');
     }
-    const sessions = await seedWorkflow(server, base, seed, checkOnly, Object.keys(screens), data.users);
+    const sessions = await seedWorkflow(base, seed, checkOnly, Object.keys(screens), data.users);
     if (!manual || checkOnly) {
       for (const session of sessions) tickets.set('/' + randomBytes(24).toString('hex'), session);
       setTimeout(() => tickets.clear(), 60000).unref();

@@ -53,7 +53,9 @@ export async function runSeed(data) {
         [app.id, campaignId, app.positionId, app.ownerId, app.studentId, app.name, app.email, app.statement, app.slots,
           app.cvName, 'seed-' + app.id + '.pdf', app.submittedAt, app.status, app.note]);
     }
-    await db.query('SELECT setval($1, $2)', ['application_number', data.applications.length]);
+    // Filtered demo seeds can have gaps in application IDs.
+    const lastNumber = Math.max(0, ...data.applications.map(app => Number(app.id.slice(1))));
+    if (lastNumber) await db.query('SELECT setval($1, $2)', ['application_number', lastNumber]);
   });
 
   await mkdir(config.uploadDir, { recursive: true });

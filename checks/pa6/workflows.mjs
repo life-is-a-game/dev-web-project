@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
 // Run only after the launcher has created its private database and loaded the course seed.
-export async function seedWorkflow(server, base, seed, checkOnly, accounts, users) {
+export async function seedWorkflow(base, seed, checkOnly, accounts, users) {
   const student = users.find(user => user.id === 'u-studentb');
   const sessions = new Map();
   let revision;
@@ -54,25 +54,22 @@ export async function seedWorkflow(server, base, seed, checkOnly, accounts, user
   await executive('PUT', '/setup', { ...setup, interviewDate: '2026-11-24', roomIds: setup.rooms.map(room => room.id) });
 
   const cv = await readFile(new URL('../../server/db/sample-cv.pdf', import.meta.url));
-  for (const [id, owner, position, statement] of [
-    ['A10', student, 'content', 'I write interviews for the campus newsletter.'],
-    ['A11', student, 'design', 'I design posters and illustrations for student events.'],
-    ['A12', users.find(user => user.id === 'u-studenti'), 'design', 'I created a visual identity for the book club.'],
+  for (const [id, position, statement] of [
+    ['A10', 'content', 'I write interviews for the campus newsletter.'],
+    ['A11', 'design', 'I design posters and illustrations for student events.'],
   ]) {
     const form = new FormData();
-    form.set('name', owner.name);
-    form.set('studentId', owner.id === student.id ? 'DEMO-B' : 'DEMO-I');
-    form.set('email', owner.email);
+    form.set('name', student.name);
+    form.set('studentId', 'DEMO-B');
+    form.set('email', student.email);
     form.set('positionId', position);
     form.set('statement', statement);
     form.set('slots', JSON.stringify(setup.slots));
-    form.set('cv', new Blob([cv], { type: 'application/pdf' }), owner.name + '.pdf');
-    assert.equal((await request(owner.id, 'POST', '/applications', form)).id, id);
+    form.set('cv', new Blob([cv], { type: 'application/pdf' }), student.name + '.pdf');
+    assert.equal((await request(student.id, 'POST', '/applications', form)).id, id);
   }
 
-  for (const id of ['A01', 'A02', 'A03', 'A04', 'A07', 'A10']) {
-    await screen(id, 'shortlisted', 'Portfolio reviewed. Invite to interview.');
-  }
+  await screen('A10', 'shortlisted', 'Portfolio reviewed. Invite to interview.');
   await screen('A09', 'rejected', 'Missing a campaign announcement sample.');
   const generate = () => executive('POST', '/schedule/generate', {
     date: '2026-11-24', start: '09:00', end: '11:20', duration: setup.duration,
@@ -80,50 +77,22 @@ export async function seedWorkflow(server, base, seed, checkOnly, accounts, user
   const { schedule } = await generate();
   for (const id of ['u-studenta', 'u-studentc']) assert.deepEqual(await applications(id), []);
   assert.deepEqual((await applications(student.id)).map(app => app.status), ['rejected', 'shortlisted', 'submitted']);
-  const pending = (await applications('u-exec')).filter(app => app.status === 'submitted');
-  assert.deepEqual(pending.map(app => app.id), ['A11', 'A12']);
+  const review = await applications('u-exec');
+  assert.deepEqual(review.map(app => app.id), ['A09', 'A10', 'A11']);
+  assert.deepEqual(review.map(app => app.email), [student.email, student.email, student.email]);
   assert.ok((await request(null, 'GET', '/campaign')).accepting);
-  console.log('Review A11/A12, close applications and regenerate the schedule. Confirm to release interviews.');
+  console.log('Review A11, close applications and regenerate the schedule. Confirm to release interviews.');
 
-  // Assessments become valid only after completion. Follow the actual assignments, including manual edits.
-  async function seedResults() {
-    const current = await applications('u-exec');
-    for (const [id, rating, feedback, decision, publish] of [
-      ['A01', 4, 'Concrete examples of campus reporting.'],
-      ['A02', 3, 'Needs a clearer outreach plan.', 'Fail', false],
-      ['A03', 5, 'Strong editorial experience and clear writing.', 'Pass', true],
-      ['A04', 2, 'The announcement lacks a call to action.', 'Fail', true],
-    ]) {
-      const app = current.find(item => item.id === id);
-      if (!app?.interview || app.assessment) continue;
-      const path = '/applications/' + id;
-      await request(app.interview.interviewerId, 'POST', path + '/assessment', { rating, feedback });
-      if (decision) await executive('PUT', path + '/decision', { decision });
-      if (publish) await executive('POST', path + '/result');
-    }
-    console.log('Sample results ready. Reload Final Results and Assigned interviews.');
-  }
-
-  let results;
-  server.prependListener('request', (req, res) => {
-    if (req.method !== 'POST' || req.url !== '/api/schedule/complete') return;
-    res.once('finish', () => {
-      if (res.statusCode !== 200) return;
-      results = seedResults();
-      results.catch(error => console.error('Could not seed sample results:', error.message));
-    });
-  });
   if (!checkOnly) return profiles;
 
   // Only advance the campaign in a disposable check run.
-  assert.equal(schedule.rows.length, 6);
+  assert.deepEqual(schedule.rows.map(row => row.applicationId), ['A10']);
   assert.ok(schedule.rows.every(row => row.status === 'Proposed'));
   assert.deepEqual((await executive('GET', '/schedule')).schedule, schedule);
   assert.deepEqual((await generate()).schedule, schedule);
   for (const user of ['u-content', 'u-comms']) assert.deepEqual(await applications(user), []);
   await assert.rejects(executive('POST', '/schedule/confirm'), { status: 409, code: 'blocked' });
   await screen('A11', 'shortlisted', 'Strong portfolio.');
-  await screen('A12', 'rejected', 'Missing samples.');
   await executive('POST', '/campaign/close');
   await executive('GET', '/schedule');
   await generate();
@@ -132,14 +101,9 @@ export async function seedWorkflow(server, base, seed, checkOnly, accounts, user
   await assert.rejects(request('u-content', 'POST', '/applications/A10/assessment', { rating: 4, feedback: 'Early' }),
     { status: 409, code: 'assessment_unavailable' });
   await executive('POST', '/schedule/complete');
-  await results;
-  const examples = (await applications('u-exec')).filter(app => app.assessment);
-  assert.deepEqual(examples.map(app => [app.id, app.decision, app.result]), [
-    ['A01', null, null], ['A02', 'Fail', null], ['A03', 'Pass', 'Pass'], ['A04', 'Fail', 'Fail'],
-  ]);
   for (const [user, ids, rating, feedback, decision] of [
     ['u-content', ['A10'], 5, 'Engaging interview questions.', 'Pass'],
-    ['u-comms', ['A07', 'A11'], 2, 'The poster needs stronger contrast.', 'Fail'],
+    ['u-comms', ['A11'], 2, 'The poster needs stronger contrast.', 'Fail'],
   ]) {
     assert.deepEqual((await applications(user)).filter(app => !app.assessment).map(app => app.id), ids);
     const id = ids.at(-1);

@@ -1,5 +1,16 @@
 const minutes = (time) => Number(time.slice(-5, -3)) * 60 + Number(time.slice(-2));
 
+export function scheduleGroups(schedule, applications, day) {
+  const rows = schedule?.rows ?? applications.filter(app => app.status === 'shortlisted').map(app => ({
+    applicationId: app.id, name: app.name, position: app.position, status: 'Unassigned',
+    reason: 'Generate a draft to check availability and assign a slot.',
+  }));
+  return {
+    unassigned: rows.filter(row => row.status === 'Unassigned'),
+    assigned: rows.filter(row => row.status !== 'Unassigned' && (!day || row.start?.startsWith(day + 'T'))),
+  };
+}
+
 export function interviewSlots(setup) {
   return setup.interviewDates?.flatMap(day => setup.slots.map(time => day + 'T' + time)) ?? setup.slots;
 }
