@@ -474,3 +474,10 @@ Kept: One interview date per campaign, after applications close, as the course b
 Changed: Contract (`ab204b6`), red tests (`531f935`), server (`045f0e8`), client (`2cd3ace`) and demo data (`af4b7c5`). The Executive sets `interviewDate` in Interview setup; a draft schedule moves with it, generating sets it, and publishing a closing day that reaches it clears it.
 Rejected: Several interview dates, or a date while applications are open, since both go against the brief.
 Checked: Server tests 66/66, client tests, contract 24/24 endpoints and the other gates. In the browser: a refused date, a saved one, the schedule on the new date, the date cleared by a later closing day, and the date on Student B's form.
+
+### 2026-12-29 — Interviewer chosen by position in Application review
+Tool: Claude Code, Node's test runner, PostgreSQL 18 and headless Chrome.
+Asked for: By Võ Nguyên Khoa: Application review had no interviewer; choose one automatically by the position applied for.
+Kept: The server, the contract and the schedule rules. Generating the schedule still assigns the interviewer, and Interview Scheduling is where it is changed by hand.
+Changed: The list and the details show the interviewer of the saved schedule or, before that, the first one who covers the position and shares a free time with the applicant, marked Auto-selected (red test `916c664`, `aa962c8`). Without one, the reason is shown.
+Checked: Client tests 13/13, server tests 66/66, contract 24/24 endpoints, the other gates, and the list and the details of A12 in the browser with the demo data.
