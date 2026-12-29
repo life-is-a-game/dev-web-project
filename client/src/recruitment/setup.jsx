@@ -202,9 +202,61 @@ export function CampaignSetup() {
   </Page>;
 }
 
+function daysFrom(first, count) {
+  const day = new Date(first + 'T00:00:00Z');
+  return Array.from({ length: count }, () => {
+    const date = day.toISOString().slice(0, 10);
+    day.setUTCDate(day.getUTCDate() + 1);
+    return date;
+  });
+}
+
+function InterviewDays({ closesAt, dates, change, disabled }) {
+  const [range, setRange] = useState(() => dates.length > 1 &&
+    daysFrom(dates[0], dates.length).every((day, index) => day === dates[index]));
+  const [count, setCount] = useState(14);
+  const closing = closesAt.slice(0, 10);
+  const span = range ? Math.max(31, count, dates.length ? (Date.parse(dates.at(-1)) - Date.parse(closing)) / 86400000 : 0) : count;
+  const days = [...new Set([...daysFrom(closing, span + 1).slice(1), ...dates])].sort();
+  const first = dates[0] ?? days[0];
+  const ends = daysFrom(first, 31);
+  const display = day => day.split('-').reverse().join('/');
+  const options = list => list.map(day => <option key={day} value={day}>{display(day)}</option>);
+  function selectRange(start, last) {
+    const days = daysFrom(start, 31);
+    change(days.slice(0, Math.max(1, days.indexOf(last) + 1)));
+  }
+  return <fieldset disabled={disabled}>
+    <legend>Interview days</legend>
+    <p className="muted">Choose up to 31 days after applications close on {dateLabel(closesAt)}.
+      Club hours and interviewer availability repeat on each day.</p>
+    <Field as="select" label="Selection mode" value={range ? 'range' : 'individual'}
+      onChange={event => {
+        const continuous = event.target.value === 'range';
+        setRange(continuous);
+        if (continuous) selectRange(first, dates.at(-1));
+      }}>
+      <option value="individual">Individual days</option>
+      <option value="range">Consecutive days</option>
+    </Field>
+    {range ? <div className="grid">
+      <Field as="select" label="First day" value={first} name="interviewDates"
+        onChange={event => selectRange(event.target.value, dates.at(-1))}>{options(days)}</Field>
+      <Field as="select" label="Last day" value={dates.at(-1)} name="interviewDates"
+        onChange={event => selectRange(first, event.target.value)}>{options(ends)}</Field>
+    </div> : <Choices legend="Choose interview days" name="interviewDates" items={choices(days)}
+      selected={dates} change={values => change(values.sort())} />}
+    {!range && <button type="button" className="secondary" onClick={() => setCount(count + 14)}>Show 14 more days</button>}
+    <p aria-live="polite">{range
+      ? dates.length === 1 ? display(first) + ' · 1 day' : display(first) + ' – ' + display(dates.at(-1)) + ' · ' + dates.length + ' days'
+      : dates.length ? dates.length + ' selected · ' + dates.join(', ') : 'No date announced'}</p>
+  </fieldset>;
+}
+
 function InterviewEditor({ initial, campaign, confirmed }) {
   const { request } = useSession();
   const [setup, setSetup] = useState(initial);
+  const [dates, setDates] = useState(initial.interviewDates ?? (initial.interviewDate ? [initial.interviewDate] : []));
   const [slotsText, setSlotsText] = useState(initial.slots.join(', '));
   const action = useAction();
   const slots = slotsText.split(/[\s,]+/).filter(Boolean);
@@ -223,12 +275,13 @@ function InterviewEditor({ initial, campaign, confirmed }) {
     event.preventDefault();
     const errors = {};
     if (!slots.length || validSlots.length !== slots.length || slots.length > 96) errors.slots = 'Enter 1–96 distinct times in HH:mm format.';
-    if (setup.interviewDate && setup.interviewDate <= campaign.closesAt.slice(0, 10)) errors.interviewDate = 'Choose a date after applications close.';
+    if (dates.length > 31) errors.interviewDates = 'Choose at most 31 days.';
     if (!selectedRooms.length) errors.roomIds = 'Select at least one room.';
     if (Object.keys(errors).length) return action.invalid(errors);
     action.run(async () => {
       const data = await request(API.setup, { method: 'PUT', body: {
-        interviewDate: setup.interviewDate || null, duration: setup.duration, slots: validSlots, roomIds: selectedRooms,
+        ...(dates.length ? { interviewDates: dates } : { interviewDate: null }),
+        duration: setup.duration, slots: validSlots, roomIds: selectedRooms,
         interviewers: setup.interviewers.map(({ id, positionIds, slots }) => ({
           id, positionIds: positionIds.filter((position) => campaign.positions.some((item) => item.id === position)),
           slots: slots.filter((slot) => validSlots.includes(slot)),
@@ -242,11 +295,11 @@ function InterviewEditor({ initial, campaign, confirmed }) {
     {confirmed && <p className="state">Interview setup is read-only because the schedule is confirmed.</p>}
     <Panel>
       <h2>Club availability</h2>
-      <p className="muted">All interviews take place on one date after applications close on {dateLabel(campaign.closesAt)}. Applicants
-        see this date beside the slots. Changing it moves a draft schedule to the new date.</p>
+      <InterviewDays closesAt={campaign.closesAt} dates={dates} change={setDates} disabled={disabled} />
+      {(dates.length > 1 || setup.interviewDates) &&
+        (setup.interviewDates ?? [setup.interviewDate]).some(day => day && !dates.includes(day)) &&
+        <p className="state">Removing interview days clears the draft schedule. Regenerate it after saving.</p>}
       <div className="grid">
-        <Field label="Interview date" type="date" disabled={disabled} value={setup.interviewDate ?? ''}
-          name="interviewDate" onChange={(event) => setSetup({ ...setup, interviewDate: event.target.value })} />
         <Field as="select" label="Slot duration" disabled={disabled} value={setup.duration}
           name="duration" onChange={(event) => setSetup({ ...setup, duration: Number(event.target.value) })}>
           {[15, 20, 30].map((item) => <option value={item} key={item}>{item} minutes</option>)}
