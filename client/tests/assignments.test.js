@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { applicantConflicts, chosenInterviewer, freeAssignments, interviewState, sameApplicant } from '../src/domain/assignments.js';
+import { scheduleGroups, applicantConflicts, chosenInterviewer, freeAssignments, interviewState, sameApplicant } from '../src/domain/assignments.js';
 
 const slots = ['09:00', '09:20', '09:40', '10:00', '10:20'];
 const setup = {
@@ -113,4 +113,18 @@ test('Application review chooses the interviewer by position until the schedule 
   assert.deepEqual(chosen('A01', { ...draft, rows: [row('A01', '09:00', 'second', 'r1')] }),
     { name: 'Minh', scheduled: true, reason: '' }, 'a manual change in the schedule wins');
   assert.deepEqual(chosen('A01', { ...draft, rows: [row('A01', null, null, null)] }), automatic('Mai An'));
+});
+
+test('Scheduling keeps all unassigned candidates visible once, before generation and under a day filter', () => {
+  const list = ['shortlisted', 'submitted', 'rejected'].map((status, i) => ({ ...applications[i], status }));
+  const preview = scheduleGroups(null, list, '');
+  assert.deepEqual(preview.unassigned.map(item => item.applicationId), ['A01']);
+  const pending = { applicationId: 'A03', status: 'Unassigned', start: null };
+  const invalid = { applicationId: 'A04', status: 'Unassigned', start: '2026-11-27T09:00' };
+  const first = { applicationId: 'A01', status: 'Proposed', start: '2026-11-24T09:00' };
+  const later = { applicationId: 'A02', status: 'Conflict', start: '2026-11-27T09:00' };
+  const draft = { rows: [first, later, pending, invalid] };
+  assert.deepEqual(scheduleGroups(draft, list, '2026-11-24'), { assigned: [first], unassigned: [pending, invalid] });
+  assert.deepEqual(scheduleGroups(draft, list, ''), { assigned: [first, later], unassigned: [pending, invalid] });
+  assert.deepEqual(scheduleGroups({ rows: [first] }, list, '').unassigned, []);
 });
