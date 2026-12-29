@@ -509,3 +509,13 @@ Removed the scripted conflict and unassigned row. The isolated demo check verifi
 ### 2026-12-29 Unassigned interviews
 Show shortlisted applicants before a draft and keep all unassigned rows visible under each date filter.
 Checked 15 client tests, build, lint and React static rendering before and after generation.
+
+### 2026-12-29 Application review demo
+Kept Student B’s three demo requests including pending A11 and left Students A and C free to apply. Removed other sample applications and their automatic results from the default demo. The original course seed is unchanged.
+Verified the initial review list and scheduling through publication with an isolated demo check. Lint passed.
+
+### 2026-12-29 Interview column in Application Review
+Show Unassigned for pending or shortlisted applications without an interview, and Not applicable for rejected applications. Verified five rendered states, 15 client tests, build and lint.
+
+### 2026-12-29 Assignment date and room alternatives
+Added dates to both assignment selectors and clarified when rooms are available. Verified the single-day and multi-day labels with React static rendering, plus interviewer conflicts across rooms.
