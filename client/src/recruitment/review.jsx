@@ -9,7 +9,10 @@ import { downloadCsv, normalize } from '../domain/utils';
 // The interview as saved in the schedule, so that a resolved conflict shows here too.
 function SavedInterview({ app, schedule }) {
   const interview = interviewState(app, schedule);
-  if (!interview) return <span className="muted">{app.status === 'shortlisted' ? 'Not scheduled yet' : '—'}</span>;
+  if (app.status === 'rejected') return <span className="muted">Not applicable</span>;
+  if (!interview) return <><Status value="Unassigned" /><br />
+    {app.status === 'submitted' ? <span className="muted">Awaiting shortlist</span> :
+      <Link to="/executive/schedule">Assign in Interview Scheduling</Link>}</>;
   return <><Status value={interview.status} />{interview.time && <><br />{interview.time}</>}
     {interview.reason && <><br /><span className="muted">{interview.reason}</span></>}</>;
 }
