@@ -474,3 +474,24 @@ Kept: One interview date per campaign, after applications close, as the course b
 Changed: Contract (`ab204b6`), red tests (`531f935`), server (`045f0e8`), client (`2cd3ace`) and demo data (`af4b7c5`). The Executive sets `interviewDate` in Interview setup; a draft schedule moves with it, generating sets it, and publishing a closing day that reaches it clears it.
 Rejected: Several interview dates, or a date while applications are open, since both go against the brief.
 Checked: Server tests 66/66, client tests, contract 24/24 endpoints and the other gates. In the browser: a refused date, a saved one, the schedule on the new date, the date cleared by a later closing day, and the date on Student B's form.
+
+### 2026-12-29 Student demo accounts
+Kept Student A, enabled Student C login and added both to the demo launcher and guides. Verified six API logins and the demo workflow on isolated ports 33001 and 55477.
+
+### 2026-12-29 Empty applicant profiles
+Moved sample applications to Students I and J in the default rehearsal only. Verified empty API lists for A and C and the full demo check on isolated ports.
+
+### 2026-12-29 Multiple interview days
+Requested consecutive or individual interview days and date-specific applicant availability from lists.
+Added the dated contract and regression test, setup controls, dated slots and scheduling, and a non-destructive migration.
+Verified 67 server tests on disposable PostgreSQL, 13 client tests, lint, client build and the isolated demo check.
+No live campaign was migrated or restarted.
+
+### 2026-12-29 Regenerate one interview day
+Added a day filter and date-scoped regeneration. Preserved other assignments and existing drafts when days are added.
+Checked generation on 24 then 27 then 24, database reload and extension of a saved single-day draft.
+Passed 68 server tests on isolated PostgreSQL, 13 client tests, lint and client build. No live session was restarted.
+
+### 2026-12-29 Consecutive day display
+Scoped Show 14 more days to individual selection. Show a continuous range with its inclusive count and retain a valid end when moving the start.
+Checked React static rendering of consecutive and separate days, client build, 13 client tests and lint.
