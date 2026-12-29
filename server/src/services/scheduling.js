@@ -16,6 +16,19 @@ export const endTime = (time, duration) => {
   return String(Math.floor(end / 60)).padStart(2, '0') + ':' + String(end % 60).padStart(2, '0');
 };
 
+// Legacy time-only availability belongs to the first interview day.
+function availableStarts(app, schedule, setup) {
+  const starts = new Set();
+  for (const slot of app.slots) {
+    const time = slot.slice(-5);
+    const day = slot.length > 5 ? slot.slice(0, 10) : schedule.date;
+    if (!(setup.interviewDates ?? [schedule.date]).includes(day) || !setup.slots.includes(time) ||
+      time < schedule.start || endTime(time, schedule.duration) > schedule.end) continue;
+    starts.add(setup.interviewDates ? day + 'T' + time : time);
+  }
+  return starts;
+}
+
 export function scheduleRows(schedule, applications, setup) {
   const eligible = applications.filter((application) => application.status === 'shortlisted');
   const rows = eligible.map((app) => {
@@ -26,17 +39,15 @@ export function scheduleRows(schedule, applications, setup) {
     let reason = '';
     if (!assignment.start) {
       const qualified = setup.interviewers.filter((person) => person.positionIds.includes(app.positionId));
-      const eligibleTimes = app.slots.filter((slot) => setup.slots.includes(slot) && slot >= schedule.start &&
-        endTime(slot, schedule.duration) <= schedule.end);
+      const eligibleTimes = [...availableStarts(app, schedule, setup)];
       if (!qualified.length) reason = 'No interviewer is assigned to this position.';
       else if (!setup.rooms.some((candidate) => candidate.selected)) reason = 'No room is selected.';
-      else if (!eligibleTimes.some((slot) => qualified.some((person) => person.slots.includes(slot)))) {
+      else if (!eligibleTimes.some((slot) => qualified.some((person) => person.slots.includes(slot.slice(-5))))) {
         reason = 'No shared availability fits the interview window.';
       } else reason = 'No free combination. Assign a slot manually.';
-    } else if (!setup.slots.includes(assignment.start) || !app.slots.includes(assignment.start) ||
-      assignment.start < schedule.start || endTime(assignment.start, schedule.duration) > schedule.end) {
+    } else if (!availableStarts(app, schedule, setup).has(assignment.start)) {
       reason = 'The slot is outside applicant availability or the interview window.';
-    } else if (!interviewer?.positionIds.includes(app.positionId) || !interviewer.slots.includes(assignment.start)) {
+    } else if (!interviewer?.positionIds.includes(app.positionId) || !interviewer.slots.includes(assignment.start.slice(-5))) {
       reason = 'The interviewer is unavailable or does not cover this position.';
     } else if (!room) reason = 'Select an available room from interview setup.';
     return { ...assignment, applicationId: app.id, name: app.name, position: app.position,
@@ -46,7 +57,8 @@ export function scheduleRows(schedule, applications, setup) {
     if (!row.start) continue;
     const ownerOf = (entry) => eligible.find((app) => app.id === entry.applicationId).ownerId;
     const overlaps = rows.filter((other) => other !== row && other.start &&
-      row.start < endTime(other.start, schedule.duration) && other.start < endTime(row.start, schedule.duration))
+      row.start.slice(0, -5) === other.start.slice(0, -5) &&
+      Math.abs(minutes(row.start.slice(-5)) - minutes(other.start.slice(-5))) < schedule.duration)
       .map((other) => ({ id: other.applicationId, shared: [
         ownerOf(other) === ownerOf(row) && 'applicant',
         other.interviewerId === row.interviewerId && 'interviewer',
@@ -61,14 +73,17 @@ export function scheduleRows(schedule, applications, setup) {
   return rows;
 }
 
-export function generateRows(schedule, applications, setup) {
+export function generateRows(schedule, applications, setup, selectedDay) {
   for (const app of applications.filter((application) => application.status === 'shortlisted')) {
+    if (schedule.rows.some(row => row.applicationId === app.id)) continue;
     const interviewers = setup.interviewers.filter((person) => person.positionIds.includes(app.positionId));
     const rooms = setup.rooms.filter((room) => room.selected);
-    const slots = setup.slots.filter((slot) => slot >= schedule.start && endTime(slot, schedule.duration) <= schedule.end);
+    const slots = [...availableStarts(app, schedule, setup)].sort();
     let assignment;
     for (const start of slots) {
+      if (selectedDay && !start.startsWith(selectedDay + 'T')) continue;
       for (const person of interviewers) {
+        if (!person.slots.includes(start.slice(-5))) continue;
         for (const room of rooms) {
           const candidate = { applicationId: app.id, start, interviewerId: person.id, roomId: room.id };
           const trial = { ...schedule, rows: [...schedule.rows, candidate] };
