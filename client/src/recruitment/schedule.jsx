@@ -16,12 +16,16 @@ function nextDay(dateTime) {
   return date.toISOString().slice(0, 10);
 }
 
-function AssignmentEditor({ row, setup, free, unresolved, apply, cancel, action, disabled }) {
+function AssignmentEditor({ row, setup, date, free, unresolved, apply, cancel, action, disabled }) {
   const [form, setForm] = useState(() => ({
     start: row.start ?? '', interviewerId: row.interviewerId ?? '', roomId: row.roomId ?? '',
   }));
   const change = (key, value) => setForm((previous) => ({ ...previous, [key]: value }));
-  const label = ({ start, interviewerId, roomId }) => [start.replace('T', ' '), setup.interviewers.find((person) => person.id === interviewerId).name,
+  function slotLabel(start) {
+    const day = start.length > 5 ? start.slice(0, 10) : date;
+    return day.split('-').reverse().join('/') + ' · ' + start.slice(-5);
+  }
+  const label = ({ start, interviewerId, roomId }) => [slotLabel(start), setup.interviewers.find((person) => person.id === interviewerId).name,
     setup.rooms.find((room) => room.id === roomId).name].join(' · ');
   const chosen = free.findIndex((option) => Object.keys(form).every((key) => option[key] === form[key]));
   function choose(index) {
@@ -43,9 +47,9 @@ function AssignmentEditor({ row, setup, free, unresolved, apply, cancel, action,
     {unresolved ? <p className="error state" role="alert">{row.applicationId} is still {row.status === 'Conflict' ? 'in Conflict' : row.status}. {row.reason}</p> :
       row.reason && <p>{row.reason}</p>}
     <Form action={action} onSubmit={submit}>
-      {free.length ? <Field as="select" label="Free combinations" value={chosen < 0 ? '' : chosen}
+      {free.length ? <Field as="select" label="Free combinations (choose one)" value={chosen < 0 ? '' : chosen}
         onChange={(event) => choose(event.target.value)}>
-        <option value="">Choose one to fill the fields below</option>
+        <option value="">Choose one date, time, interviewer and room</option>
         {free.map((option, index) => <option value={index} key={label(option)}>{label(option)}</option>)}
       </Field> : <p className="state">No free combination fits this application. Move another interview first, or change the
         interview setup and regenerate the schedule.</p>}
@@ -53,7 +57,7 @@ function AssignmentEditor({ row, setup, free, unresolved, apply, cancel, action,
         <Field as="select" label="Assignment start" value={form.start} name="start"
           onChange={(event) => change('start', event.target.value)}>
           <option value="">Choose a start</option>
-          {interviewSlots(setup).map((slot) => <option key={slot} value={slot}>{slot.replace('T', ' ')}</option>)}
+          {interviewSlots(setup).map((slot) => <option key={slot} value={slot}>{slotLabel(slot)}</option>)}
         </Field>
         <Field as="select" label="Interviewer" value={form.interviewerId} name="interviewerId"
           onChange={(event) => change('interviewerId', event.target.value)}>
@@ -107,6 +111,12 @@ function ScheduleEditor({ data, campaign, accepting: initiallyAccepting, applica
   }, [edited]);
   const rows = schedule?.rows ?? [];
   const { assigned, unassigned } = scheduleGroups(schedule, applications, selectedDay);
+  const available = new Map();
+  if (schedule) {
+    for (const row of unassigned) {
+      available.set(row.applicationId, freeAssignments(row.applicationId, schedule, setup, applications));
+    }
+  }
   const groups = [
     { title: 'Unassigned', items: unassigned, caption: 'All interview days' },
     { title: 'Interview assignments', items: assigned, caption: selectedDay || setup.interviewDates?.join(', ') || schedule?.date },
@@ -119,6 +129,8 @@ function ScheduleEditor({ data, campaign, accepting: initiallyAccepting, applica
   const counts = Object.fromEntries(statuses.map((status) =>
     [status, rows.filter((row) => row.status === status).length]));
   const editRow = rows.find((row) => row.applicationId === editing);
+  const reasonFor = row => !row.start && available.get(row.applicationId)?.length
+    ? 'Slots available. Choose one with Assign Slot.' : row.reason;
   const roomName = (id) => setup.rooms.find((room) => room.id === id)?.name ?? '—';
   const interviewerName = (id) => setup.interviewers.find((i) => i.id === id)?.name ?? '—';
   const duration = schedule?.duration ?? setup.duration;
@@ -265,7 +277,7 @@ function ScheduleEditor({ data, campaign, accepting: initiallyAccepting, applica
           <td>{row.start ? row.start.replace('T', ' ') + '–' + endTime(row.start, duration) : 'Unassigned'}</td>
           <td>{interviewerName(row.interviewerId)}</td><td>{roomName(row.roomId)}</td>
           <td><Status value={confirmed ? 'Confirmed' : row.status} />
-            {row.reason && <p>{row.reason}</p>}</td>
+            {reasonFor(row) && <p>{reasonFor(row)}</p>}</td>
           {!confirmed && <td>{!schedule ?
             <button type="submit" form="generate-draft" disabled={disabled}>Generate draft</button> :
             <button type="button" className="secondary" disabled={disabled} onClick={() => openEditor(row.applicationId)}>
@@ -275,8 +287,8 @@ function ScheduleEditor({ data, campaign, accepting: initiallyAccepting, applica
       </div>
     </Panel>)}
     <Feedback action={{ error: editRow ? null : rowAction.error, message: edited && !unresolved ? rowAction.message : '' }} />
-    {editRow && !confirmed && <AssignmentEditor key={editing} row={editRow} setup={setup} action={rowAction}
-      free={freeAssignments(editing, schedule, setup, applications)} unresolved={unresolved}
+    {editRow && !confirmed && <AssignmentEditor key={editing} row={{ ...editRow, reason: reasonFor(editRow) }} setup={setup} date={schedule.date} action={rowAction}
+      free={available.get(editing) ?? freeAssignments(editing, schedule, setup, applications)} unresolved={unresolved}
       apply={assign} cancel={() => setEditing(null)} disabled={disabled} />}
     {edited && <p className="state">Save Changes before regenerating. Leaving this page discards unsaved changes.</p>}
     {schedule && <div className="actions">

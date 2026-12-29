@@ -128,3 +128,10 @@ test('Scheduling keeps all unassigned candidates visible once, before generation
   assert.deepEqual(scheduleGroups(draft, list, ''), { assigned: [first, later], unassigned: [pending, invalid] });
   assert.deepEqual(scheduleGroups({ rows: [first] }, list, '').unassigned, []);
 });
+
+test('Two rooms are alternatives until the interviewer is booked in either room', () => {
+  const people = [app('A11', 'b', 'design', ['09:20']), app('A12', 'c', 'design', ['09:20'])];
+  const options = rows => freeAssignments('A11', { ...schedule, rows }, setup, people);
+  assert.deepEqual(options([]).map(slot => slot.roomId), ['r1', 'r2']);
+  for (const slot of options([])) assert.deepEqual(options([{ ...slot, applicationId: 'A12' }]), []);
+});
