@@ -502,3 +502,6 @@ Asked for: By Võ Nguyên Khoa: Application review had no interviewer; choose on
 Kept: The server, the contract and the schedule rules. Generating the schedule still assigns the interviewer, and Interview Scheduling is where it is changed by hand.
 Changed: The list and the details show the interviewer of the saved schedule or, before that, the first one who covers the position and shares a free time with the applicant, marked Auto-selected (red test `916c664`, `aa962c8`). Without one, the reason is shown.
 Checked: Client tests 13/13, server tests 66/66, contract 24/24 endpoints, the other gates, and the list and the details of A12 in the browser with the demo data.
+
+### 2026-12-29 Generated demo schedule
+Removed the scripted conflict and unassigned row. The isolated demo check verified six proposed assignments, identical saved and regenerated drafts, and the remaining workflow.

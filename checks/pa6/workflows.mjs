@@ -77,17 +77,7 @@ export async function seedWorkflow(server, base, seed, checkOnly, accounts, user
   const generate = () => executive('POST', '/schedule/generate', {
     date: '2026-11-24', start: '09:00', end: '11:20', duration: setup.duration,
   });
-  await generate();
-  const { schedule } = await executive('POST', '/schedule/save', { rows: [
-    { applicationId: 'A01', start: '09:00', interviewerId: 'u-content', roomId: 'r1' },
-    { applicationId: 'A02', start: '09:00', interviewerId: 'u-comms', roomId: 'r2' },
-    { applicationId: 'A03', start: '09:40', interviewerId: 'u-content', roomId: 'r1' },
-    { applicationId: 'A04', start: null, interviewerId: null, roomId: null },
-    { applicationId: 'A07', start: '09:20', interviewerId: 'u-comms', roomId: 'r2' },
-    { applicationId: 'A10', start: '10:00', interviewerId: 'u-content', roomId: 'r1' },
-  ] });
-  assert.deepEqual(schedule.rows.map(row => row.status),
-    ['Conflict', 'Conflict', 'Proposed', 'Unassigned', 'Proposed', 'Proposed']);
+  const { schedule } = await generate();
   for (const id of ['u-studenta', 'u-studentc']) assert.deepEqual(await applications(id), []);
   assert.deepEqual((await applications(student.id)).map(app => app.status), ['rejected', 'shortlisted', 'submitted']);
   const pending = (await applications('u-exec')).filter(app => app.status === 'submitted');
@@ -126,6 +116,10 @@ export async function seedWorkflow(server, base, seed, checkOnly, accounts, user
   if (!checkOnly) return profiles;
 
   // Only advance the campaign in a disposable check run.
+  assert.equal(schedule.rows.length, 6);
+  assert.ok(schedule.rows.every(row => row.status === 'Proposed'));
+  assert.deepEqual((await executive('GET', '/schedule')).schedule, schedule);
+  assert.deepEqual((await generate()).schedule, schedule);
   for (const user of ['u-content', 'u-comms']) assert.deepEqual(await applications(user), []);
   await assert.rejects(executive('POST', '/schedule/confirm'), { status: 409, code: 'blocked' });
   await screen('A11', 'shortlisted', 'Strong portfolio.');

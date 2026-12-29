@@ -39,7 +39,7 @@ Run `node checks/pa6/demo.mjs` from the repository root. Chrome signs in six [de
 | Mai An | Interviewer home | Open Assigned interviews after confirmation. A10 is a Content interview. |
 | Lan Chi | Interviewer home | Open Assigned interviews after confirmation. A07 is a Design interview, as is A11 if shortlisted. |
 
-1. Open Interview Scheduling to see the 09:00 conflict for A01/A02, three proposed assignments and unassigned A04. Confirmation is blocked. Interviewers cannot see CVs yet.
+1. Open Interview Scheduling to see six proposed assignments. Regenerating with unchanged inputs keeps the same schedule. Confirmation is blocked while applications are open and reviews are pending. Interviewers cannot see CVs yet.
 2. In Application review, shortlist A11 and reject A12. Review any extra applications too. On Interview Scheduling, click **Approve & Confirm Schedule**, then **Close applications now**. Choose **Regenerate schedule**, check the assignments and choose **Approve & Confirm Schedule** followed by **Confirm schedule**. Reload Assigned interviews in both profiles.
 3. In Final Results, click **Mark interviews complete**. The demo uses the assigned interviewers and the normal API to populate examples for A01–A04 only if still scheduled. Reload Final Results after the terminal prints `Sample results ready`. A01 needs a decision, A02 has a private draft, A03 has a published Pass and A04 a published Fail. These example assessments and publications are final for this run.
 4. Assess A10 as Mai An and A11 as Lan Chi. A07 remains available for another assessment. Reload Final Results, save the two decisions and publish them separately. Student B can reload Notifications and My applications to see each published result.
