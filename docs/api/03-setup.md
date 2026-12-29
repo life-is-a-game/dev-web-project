@@ -147,3 +147,13 @@ Content-Type: application/json
 - 2026-11-30 — Lan Chi also covers the new Design position. Field and error tables, the Applicant's answer and a 400 example added.
 - 2026-12-07 — PA#4: no change to the endpoints. Runs on a fresh seed with no setup requests.
 - 2026-12-28 — `interviewDate` added, so that applicants know the day of the slots they choose.
+
+## 2026-12-29 Multiple interview days
+
+This extension supersedes the single-day rule above when multiple dates are set.
+PUT /api/setup accepts interviewDates, a list of distinct YYYY-MM-DD dates after closing (up to 31).
+The server sorts dates and returns interviewDate as the first day and interviewDates for multiple days.
+Sending a single interviewDate restores single-day mode. Changing a multi-day list invalidates the draft.
+Club and interviewer HH:mm slots repeat each day. Applications submit selected pairs as YYYY-MM-DDTHH:mm
+in slots. Schedule rows use that same format for start. Generation uses the first date and searches all days.
+Only rows on the same day can overlap. Confirmed interviews expose separate date and start fields as before.
