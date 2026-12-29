@@ -505,3 +505,7 @@ Checked: Client tests 13/13, server tests 66/66, contract 24/24 endpoints, the o
 
 ### 2026-12-29 Generated demo schedule
 Removed the scripted conflict and unassigned row. The isolated demo check verified six proposed assignments, identical saved and regenerated drafts, and the remaining workflow.
+
+### 2026-12-29 Unassigned interviews
+Show shortlisted applicants before a draft and keep all unassigned rows visible under each date filter.
+Checked 15 client tests, build, lint and React static rendering before and after generation.

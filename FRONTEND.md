@@ -106,5 +106,7 @@ Regenerate it after saving. Existing time-only choices keep their announced day,
 first selected day if none was announced. Removed days cannot be scheduled.
 
 In Interview Scheduling, select an interview day to view or regenerate just that day.
-All days shows unassigned applications and allows changing the shared time window.
+Unassigned applications appear above the schedule across all day filters. Before the first draft,
+shortlisted applications appear here automatically. Generate a draft, then use **+ Assign Slot** for
+any remaining assignments and **Save Changes**. Select All days to change the shared time window.
 Regenerating all days replaces the full draft. Save manual edits before regenerating.

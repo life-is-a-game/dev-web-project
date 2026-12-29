@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { API, useSession } from './api';
 import { ActionLink, dateLabel, Empty, Feedback, Field, Form, Page, Panel, Remote, Status, useAction } from './ui';
-import { freeAssignments, interviewSlots } from '../domain/assignments';
+import { freeAssignments, interviewSlots, scheduleGroups } from '../domain/assignments';
 import { downloadCsv } from '../domain/utils';
 
 function endTime(time, duration) {
@@ -106,7 +106,11 @@ function ScheduleEditor({ data, campaign, accepting: initiallyAccepting, applica
     return () => window.removeEventListener('beforeunload', warn);
   }, [edited]);
   const rows = schedule?.rows ?? [];
-  const visibleRows = selectedDay ? rows.filter(row => row.start?.startsWith(selectedDay + 'T')) : rows;
+  const { assigned, unassigned } = scheduleGroups(schedule, applications, selectedDay);
+  const groups = [
+    { title: 'Unassigned', items: unassigned, caption: 'All interview days' },
+    { title: 'Interview assignments', items: assigned, caption: selectedDay || setup.interviewDates?.join(', ') || schedule?.date },
+  ];
   const confirmed = schedule?.status === 'confirmed';
   const stale = [action.error, rowAction.error].some((error) =>
     ['schedule_changed', 'schedule_revision_required', 'not_found'].includes(error?.code));
@@ -208,7 +212,7 @@ function ScheduleEditor({ data, campaign, accepting: initiallyAccepting, applica
     </div>
     <Panel>
       <h2>Scheduling parameters</h2>
-      <Form action={action} onSubmit={generate}>
+      <Form id="generate-draft" action={action} onSubmit={generate}>
         {setup.interviewDates ? <>
           <Field as="select" name="selectedDay" label="Interview day" value={selectedDay}
             disabled={action.pending || rowAction.pending} onChange={event => {
@@ -222,7 +226,7 @@ function ScheduleEditor({ data, campaign, accepting: initiallyAccepting, applica
             {setup.interviewDates.map(day => <option key={day}>{day}</option>)}
           </Field>
           <p className="muted">{selectedDay
-            ? 'Only this day will be generated. Unassigned applications are listed under All days.'
+            ? 'Only this day will be generated. Unassigned applications from all days stay visible below.'
             : 'Generation replaces assignments across all days. Choose a day to update it separately.'}</p>
         </> : <p>Interview day: {form.date}. <ActionLink secondary to="/executive/setup">Set interview days</ActionLink></p>}
         <div className="grid">
@@ -242,28 +246,34 @@ function ScheduleEditor({ data, campaign, accepting: initiallyAccepting, applica
       </Form>
     </Panel>
     <dl className="metrics">
-      {[['Interviews', visibleRows.length], ...statuses.map((status) => [status, visibleRows.filter(row => row.status === status).length])].map(([label, count]) =>
+      {[['Interviews', assigned.length + (selectedDay ? 0 : unassigned.length)],
+        ['Proposed', assigned.filter(row => row.status === 'Proposed').length],
+        ['Conflict', assigned.filter(row => row.status === 'Conflict').length],
+        [selectedDay ? 'Unassigned (all days)' : 'Unassigned', unassigned.length]].map(([label, count]) =>
         <div key={label}><dt>{confirmed && label === 'Proposed' ? 'Confirmed' : label}</dt><dd>{count}</dd></div>)}
     </dl>
-    {!visibleRows.length ? <Empty>{selectedDay ? 'No interviews scheduled for ' + selectedDay + '.' : schedule ? 'No assignments in this draft.' :
-      'No schedule yet. Shortlist an application and generate a draft.'}</Empty> : <Panel>
-      <h2>Interview assignments</h2>
-      <div className="table-wrap" tabIndex={0} role="region" aria-label="Interview assignment table">
-        <table><caption>{selectedDay || setup.interviewDates?.join(', ') || schedule.date} · {visibleRows.length} applications</caption><thead><tr>
+    {!assigned.length && !unassigned.length && <Empty>{selectedDay ? 'No interviews scheduled for ' + selectedDay + '.' :
+      'No assignments yet. Shortlist an application to schedule it.'}</Empty>}
+    {groups.map(({ title, items, caption }) => items.length > 0 && <Panel key={title}>
+      <h2>{title}</h2>
+      <div className="table-wrap" tabIndex={0} role="region" aria-label={title}>
+        <table><caption>{caption} · {items.length} applications</caption><thead><tr>
           <th scope="col">Application</th><th scope="col">Time</th><th scope="col">Interviewer</th>
           <th scope="col">Room</th><th scope="col">Status</th>{!confirmed && <th scope="col">Action</th>}
-        </tr></thead><tbody>{visibleRows.map((row) => <tr key={row.applicationId}>
+        </tr></thead><tbody>{items.map((row) => <tr key={row.applicationId}>
           <td><strong>{row.applicationId} · {row.name}</strong><br />{row.position}</td>
-          <td>{row.start ? row.start.replace('T', ' ') + '–' + endTime(row.start, duration) : '—'}</td>
+          <td>{row.start ? row.start.replace('T', ' ') + '–' + endTime(row.start, duration) : 'Unassigned'}</td>
           <td>{interviewerName(row.interviewerId)}</td><td>{roomName(row.roomId)}</td>
           <td><Status value={confirmed ? 'Confirmed' : row.status} />
             {row.reason && <p>{row.reason}</p>}</td>
-          {!confirmed && <td><button type="button" className="secondary" disabled={disabled} onClick={() => openEditor(row.applicationId)}>
+          {!confirmed && <td>{!schedule ?
+            <button type="submit" form="generate-draft" disabled={disabled}>Generate draft</button> :
+            <button type="button" className="secondary" disabled={disabled} onClick={() => openEditor(row.applicationId)}>
             {row.status === 'Conflict' ? 'Resolve' : row.status === 'Unassigned' ? '+ Assign Slot' : 'Edit'}
-          </button></td>}
+          </button>}</td>}
         </tr>)}</tbody></table>
       </div>
-    </Panel>}
+    </Panel>)}
     <Feedback action={{ error: editRow ? null : rowAction.error, message: edited && !unresolved ? rowAction.message : '' }} />
     {editRow && !confirmed && <AssignmentEditor key={editing} row={editRow} setup={setup} action={rowAction}
       free={freeAssignments(editing, schedule, setup, applications)} unresolved={unresolved}
