@@ -495,3 +495,10 @@ Passed 68 server tests on isolated PostgreSQL, 13 client tests, lint and client 
 ### 2026-12-29 Consecutive day display
 Scoped Show 14 more days to individual selection. Show a continuous range with its inclusive count and retain a valid end when moving the start.
 Checked React static rendering of consecutive and separate days, client build, 13 client tests and lint.
+
+### 2026-12-29 — Interviewer chosen by position in Application review
+Tool: Claude Code, Node's test runner, PostgreSQL 18 and headless Chrome.
+Asked for: By Võ Nguyên Khoa: Application review had no interviewer; choose one automatically by the position applied for.
+Kept: The server, the contract and the schedule rules. Generating the schedule still assigns the interviewer, and Interview Scheduling is where it is changed by hand.
+Changed: The list and the details show the interviewer of the saved schedule or, before that, the first one who covers the position and shares a free time with the applicant, marked Auto-selected (red test `916c664`, `aa962c8`). Without one, the reason is shown.
+Checked: Client tests 13/13, server tests 66/66, contract 24/24 endpoints, the other gates, and the list and the details of A12 in the browser with the demo data.
