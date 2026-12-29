@@ -54,3 +54,19 @@ export function interviewState(app, schedule) {
     reason: row.reason,
   };
 }
+
+// The interviewer of an application for the review list: the one in the saved schedule or, before that, the one
+// chosen by position. The choice follows the order of the server's draft; generating the schedule still decides.
+export function chosenInterviewer(app, schedule, setup, applications) {
+  if (app.status === 'rejected') return null;
+  const row = app.status === 'shortlisted' && schedule?.rows.find((item) => item.applicationId === app.id);
+  const named = row && setup.interviewers.find((person) => person.id === row.interviewerId);
+  if (named) return { name: named.name, scheduled: true, reason: '' };
+  const qualified = setup.interviewers.filter((person) => person.positionIds.includes(app.positionId));
+  const free = schedule ? freeAssignments(app.id, schedule, setup, applications)[0] : null;
+  const shared = setup.slots.filter((slot) => app.slots.includes(slot))
+    .map((slot) => qualified.find((person) => person.slots.includes(slot))).find(Boolean);
+  const person = free ? qualified.find((item) => item.id === free.interviewerId) : shared;
+  return { name: person?.name ?? '', scheduled: false, reason: person ? '' : qualified.length ?
+    'No interviewer shares a free time with the applicant.' : 'No interviewer covers this position.' };
+}
