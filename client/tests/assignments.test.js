@@ -73,3 +73,12 @@ test('Application review reads the saved interview of a shortlisted application'
   assert.equal(state('A01', 'rejected'), null);
   assert.equal(state('A01', 'shortlisted', null), null);
 });
+
+test('An occupied room and interviewer remain available on another day at the same hour', () => {
+  const days = ['2026-11-24', '2026-11-27'];
+  const times = days.map(day => day + 'T09:00');
+  const draft = { ...schedule, date: days[0], rows: [row('A01', times[0], 'content', 'r1')] };
+  const options = freeAssignments('A02', draft, { ...setup, interviewDates: days, rooms: [setup.rooms[0]] },
+    [app('A01', 'a', 'content', times), app('A02', 'a', 'content', times)]);
+  assert.deepEqual(options, [{ start: times[1], interviewerId: 'content', roomId: 'r1' }]);
+});

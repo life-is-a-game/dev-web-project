@@ -1,4 +1,18 @@
-const minutes = (time) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
+const minutes = (time) => Number(time.slice(-5, -3)) * 60 + Number(time.slice(-2));
+
+export function interviewSlots(setup) {
+  return setup.interviewDates?.flatMap(day => setup.slots.map(time => day + 'T' + time)) ?? setup.slots;
+}
+
+export function selectedSlots(app, setup) {
+  const offered = new Set(interviewSlots(setup));
+  return app.slots.map(slot => {
+    if (setup.interviewDates && slot.length === 5) return setup.interviewDate + 'T' + slot;
+    if (!setup.interviewDates && slot.startsWith(setup.interviewDate + 'T')) return slot.slice(-5);
+    return slot;
+  }).filter(slot => offered.has(slot));
+}
+
 const same = (a, b) => Boolean(a && b) && a.trim().toLowerCase() === b.trim().toLowerCase();
 
 // The API gives no owner ID, so a person is recognised by the student ID or the email of the form.
@@ -12,16 +26,16 @@ export function freeAssignments(applicationId, schedule, setup, applications) {
   if (!app) return [];
   const busy = schedule.rows.filter((row) => row.applicationId !== applicationId && row.start);
   const free = [];
-  for (const start of setup.slots) {
-    if (!app.slots.includes(start) || start < schedule.start ||
+  for (const start of selectedSlots(app, setup).sort()) {
+    if (start.slice(-5) < schedule.start ||
       minutes(start) + schedule.duration > minutes(schedule.end)) continue;
-    const overlapping = busy.filter((row) => Math.abs(minutes(row.start) - minutes(start)) < schedule.duration);
+    const overlapping = busy.filter((row) => row.start.slice(0, -5) === start.slice(0, -5) && Math.abs(minutes(row.start) - minutes(start)) < schedule.duration);
     if (overlapping.some((row) => {
       const other = find(row.applicationId);
       return other && sameApplicant(app, other);
     })) continue;
     for (const person of setup.interviewers) {
-      if (!person.positionIds.includes(app.positionId) || !person.slots.includes(start) ||
+      if (!person.positionIds.includes(app.positionId) || !person.slots.includes(start.slice(-5)) ||
         overlapping.some((row) => row.interviewerId === person.id)) continue;
       for (const room of setup.rooms) {
         if (!room.selected || overlapping.some((row) => row.roomId === room.id)) continue;
@@ -50,7 +64,7 @@ export function interviewState(app, schedule) {
   if (!row) return null;
   return {
     status: schedule.status === 'confirmed' ? 'Confirmed' : row.status,
-    time: row.start ? schedule.date + ' · ' + row.start + '–' + clock(minutes(row.start) + schedule.duration) : '',
+    time: row.start ? (row.start.length > 5 ? row.start.slice(0, 10) : schedule.date) + ' · ' + row.start.slice(-5) + '–' + clock(minutes(row.start) + schedule.duration) : '',
     reason: row.reason,
   };
 }
